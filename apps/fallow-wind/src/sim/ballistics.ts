@@ -3,6 +3,7 @@ import type { Env } from '../core/env.ts'
 import { Rng, clamp, lerp } from '../core/math.ts'
 import type { World } from '../world/world.ts'
 import type { Animal, Animals, Wound } from './animals.ts'
+import { slabDist, slabs, type Slab } from './body.ts'
 import { prims, type Prim } from './flesh.ts'
 import { BONE, SPECIES, organs, type Organ } from './species.ts'
 
@@ -53,18 +54,20 @@ export const zeroAngle = (w: Weapon, zero: number = ARMS[w].zero) => {
   return Math.atan((0.5 * G * t * t * (1 - 0.33 * a.drag * zero) + a.sight) / zero)
 }
 
-const cache = new Map<number, { p: Prim[]; o: Organ[] }>()
+type Part = Prim | Slab
+const cache = new Map<number, { p: Part[]; o: Organ[] }>()
 const model = (sid: number, male: boolean) => {
   const k = sid * 2 + (male ? 1 : 0)
   let m = cache.get(k)
   if (!m) {
     const s = SPECIES[sid]!
-    m = { p: prims(s, male).filter((q) => !q.cut), o: organs(s) }
+    m = { p: [...slabs(s, male, 2), ...prims(s, male).filter((q) => !q.cut)], o: organs(s) }
     cache.set(k, m)
   }
   return m
 }
-const inPrim = (p: Prim, x: number, y: number, z: number) => {
+const inPrim = (p: Part, x: number, y: number, z: number) => {
+  if ('u' in p) return slabDist(p, x, y, z) < 0
   const cx = (p.a[0] + p.b[0]) / 2
   const px = (x - cx) / p.sx + cx - p.a[0], py = y - p.a[1], pz = z - p.a[2]
   const bx = p.b[0] - p.a[0], by = p.b[1] - p.a[1], bz = p.b[2] - p.a[2]
@@ -181,7 +184,7 @@ export class Ballistics {
       r.setAct(a.dead ? 'dead' : a.act)
     }
     r.solve()
-    const byBone = new Map<number, Prim[]>()
+    const byBone = new Map<number, Part[]>()
     for (const p of m.p) byBone.set(p.bone, [...(byBone.get(p.bone) ?? []), p])
     const e = [o[0] + u[0] * len, o[1] + u[1] * len, o[2] + u[2] * len] as const
     const rays = [...byBone.keys()].map((b) => ({ b, a: r.boneLocal(b, o), e: r.boneLocal(b, e), p: byBone.get(b)! }))

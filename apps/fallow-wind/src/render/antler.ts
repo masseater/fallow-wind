@@ -61,8 +61,11 @@ const moose = (i: Indiv, side: number): Cone[] => {
     const d = nrm([Math.cos(a * 0.75) * 0.82, 0.42 + 0.22 * Math.sin(a), Math.sin(a)])
     const mid = mad(root, d, reach * 0.5)
     const e = mad(mid, nrm([d[0] * 0.8, d[1] + 0.42, d[2]]), reach * 0.42)
-    o.push({ a: root, b: mid, ra: 0.022, rb: 0.017, k: 0.085 }, { a: mid, b: e, ra: 0.017, rb: 0.012, k: 0.085 })
-    if (q % 2 === 0 || r.next() < 0.6) o.push({ a: e, b: mad(e, nrm([d[0] * 0.6, d[1] + 0.95, d[2] * 0.9]), L * r.range(0.09, 0.2)), ra: 0.013, rb: 0.004, k: 0.03 })
+    o.push({ a: root, b: mid, ra: 0.022, rb: 0.017, k: 0.085 }, { a: mid, b: e, ra: 0.017, rb: 0.0125, k: 0.07 })
+    if (q % 2 === 0 || r.next() < 0.6) {
+      const g = nrm([d[0] * 0.7, d[1] + 0.8, d[2] * 0.95]), h = L * r.range(0.1, 0.22), m = mad(e, g, h * 0.5)
+      o.push({ a: mad(mid, d, reach * 0.16), b: m, ra: 0.016, rb: 0.0115, k: 0.05 }, { a: m, b: mad(m, nrm([g[0] * 0.8, g[1] + 0.3, g[2]]), h * 0.5), ra: 0.0115, rb: 0.0035, k: 0.004 })
+    }
   }
   return o
 }

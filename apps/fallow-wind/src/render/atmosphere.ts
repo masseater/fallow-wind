@@ -179,7 +179,7 @@ export class Sky {
       const hg = (g: number) => float((1 - g * g) / (4 * Math.PI)).div(float(1 + g * g).sub(cos.mul(2 * g)).pow(1.5))
       const ph = hg(0.72).mul(0.55).add(hg(-0.15).mul(0.6)).toVar()
       Loop(N1, ({ i }: N) => {
-        If(trans.lessThan(0.02), () => T.Break())
+        If(trans.lessThan(0.02), () => { T.Break() })
         const t = t0.add(st.mul(float(i).add(jit.mul(0.6).add(0.2))))
         const x = dir.x.mul(t), z = dir.z.mul(t)
         const p = vec3(x, dir.y.mul(t).add(x.mul(x).add(z.mul(z)).div(2 * R)), z).toVar()
@@ -379,11 +379,11 @@ export class Sky {
       c.assign(mix(c, o.rgb.div(max(o.a, 0.001)), o.a))
       const e = c.mul(this.uExposure).toVar()
       const lum = dot(e, vec3(0.2126, 0.7152, 0.0722))
-      e.assign(mix(vec3(lum), e, mix(1.12, 0.62, this.uNight.mul(0.85))))
-      e.assign(mix(e, e.mul(vec3(0.82, 0.95, 1.22)), this.uNight.mul(0.6)))
+      e.assign(mix(vec3(lum), e, mix(1.12, 0.9, this.uNight)))
+      e.assign(mix(e, vec3(0.84, 0.98, 1.14).mul(dot(e, vec3(0.04, 0.56, 0.42))), this.uNight.mul(0.84).mul(smoothstep(1.6, 0.35, lum))).mul(mix(1, 0.6, this.uNight)))
       const t = agxToneMapping(e, float(1)).toVar()
       const g = t.clamp(0, 1).pow(1 / 2.2)
-      const ct = mix(g, g.mul(g).mul(float(3).sub(g.mul(2))), 0.55)
+      const ct = mix(g, g.mul(g).mul(float(3).sub(g.mul(2))), 0.75)
       const l2 = dot(ct, vec3(0.2126, 0.7152, 0.0722))
       const out = mix(vec3(l2), ct, 1.2).toVar()
       const w = mix(vec3(0.985, 1.0, 1.025), vec3(1.02, 1.0, 0.972), smoothstep(0.1, 0.75, l2))
@@ -478,8 +478,9 @@ export class Sky {
     this.uCloud.value = e.weather.cloud
     this.hemi.color.setRGB(...a.ambient)
     const g = Math.max(0.08, L.y)
-    const b = (k: number) => (a.lightColor[k]! * g * 0.55 + a.ambient[k]!) * [0.24, 0.215, 0.13][k]!
+    const b = (k: number) => (a.lightColor[k]! * g * 0.8 + a.ambient[k]!) * [0.24, 0.215, 0.13][k]!
     this.hemi.groundColor.setRGB(b(0), b(1), b(2))
+    U.bounce.value.setRGB(b(0), b(1), b(2))
     this.uVis.value = 1 / e.visibility()
     this.uMist.value = clamp(e.mist() * (0.75 + 0.25 * smooth(4, 1, e.wind.speed)) + e.weather.fog * 0.9 + e.weather.rain * 0.1)
     this.uCloudAdv.value.set(-e.adv.x * 2.2, -e.adv.z * 2.2)

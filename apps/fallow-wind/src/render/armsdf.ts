@@ -17,14 +17,47 @@ const bounds = (s: Stroke[], m = 0.012) => {
   })
   return b
 }
-export interface Solid { pos: Float32Array; nor: Float32Array; idx: Uint32Array }
-const solid = (f: Sdf, b: number[], h: number): Solid => {
+export interface Solid { pos: Float32Array; nor: Float32Array; idx: Uint32Array; mark: Float32Array }
+const solid = (f: Sdf, b: number[], h: number, wide = 0.01, tag?: (x: number, y: number, z: number) => [number, number]): Solid => {
   const m = nets(f, b, h)
-  return { pos: new Float32Array(m.pos), nor: new Float32Array(m.nor), idx: new Uint32Array(m.idx) }
+  const n = m.pos.length / 3, mark = new Float32Array(n * 4)
+  for (let i = 0; i < n; i++) {
+    const [x, y, z, u, v, w] = [m.pos[i * 3]!, m.pos[i * 3 + 1]!, m.pos[i * 3 + 2]!, m.nor[i * 3]!, m.nor[i * 3 + 1]!, m.nor[i * 3 + 2]!]
+    let o = 0
+    for (const r of [wide * 0.4, wide, wide * 2.4]) o += clamp(f(x + u * r, y + v * r, z + w * r) / r) / 3
+    const t = tag?.(x, y, z) ?? [0, 1]
+    mark.set([o, t[0], t[1], 0], i * 4)
+  }
+  return { pos: new Float32Array(m.pos), nor: new Float32Array(m.nor), idx: new Uint32Array(m.idx), mark }
 }
 const box = (x: number, y: number, z: number, hx: number, hy: number, hz: number, r: number) => {
   const a = Math.abs(x) - hx + r, b = Math.abs(y) - hy + r, c = Math.abs(z) - hz + r
   return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) + Math.min(0, Math.max(a, b, c)) - r
+}
+
+const seams = (s: Stroke[]) => (x: number, y: number, z: number): [number, number] => {
+  let a = 9, b = 9, along = 0
+  for (const q of s) {
+    let d = 9, at = 0, run = 0
+    for (let i = 0; i + 1 < q.p.length; i++) {
+      const p = q.p[i]!, n = q.p[i + 1]!
+      const v = [n[0] - p[0], n[1] - p[1], n[2] - p[2]] as const
+      const L = Math.hypot(...v)
+      const t = clamp(((x - p[0]) * v[0] + (y - p[1]) * v[1] + (z - p[2]) * v[2]) / (L * L))
+      const e = Math.hypot(x - p[0] - v[0] * t, y - p[1] - v[1] * t, z - p[2] - v[2] * t) - lerp(q.r[i]!, q.r[i + 1]!, t)
+      if (e < d) {
+        d = e
+        at = run + t * L
+      }
+      run += L
+    }
+    if (d < a) {
+      b = a
+      a = d
+      along = at / run
+    } else b = Math.min(b, d)
+  }
+  return [along, (b - a) * 100]
 }
 
 export const buildArms = () => {
@@ -98,7 +131,7 @@ export const buildArms = () => {
       const t = ((x - a[0]) * d[0]! + (y - a[1]) * d[1]! + (z - a[2]) * d[2]!) / l2
       const L = Math.sqrt(l2)
       const u = t * L
-      const fold = (q: number, s: number) => Math.pow(1 - Math.abs(Math.sin(u * q + s + 1.9 * Math.sin(x * 31 + y * 17 + s) + 1.3 * Math.sin(y * 43 - x * 19 + s * 2))), 2.2)
+      const fold = (q: number, s: number) => Math.pow(0.5 + 0.5 * Math.cos(2 * (u * q + s + 1.4 * Math.sin(x * 31 + y * 17 + s) + 0.9 * Math.sin(y * 43 - x * 19 + s * 2))), 2.4)
       const wr = (0.0062 * fold(17, 0.4) + 0.0036 * fold(37, 2.1)) * smooth(0.08, 0.28, t) + 0.003 * Math.sin(u * 13 + x * 25)
       const cuff = 0.004 * smooth(0.13, 0.1, t)
       return (cone([x, y, z], a, b, 0.0385, 0.058) - wr - cuff) * 0.85
@@ -107,9 +140,9 @@ export const buildArms = () => {
   })
   const cloth = (a: Vec, b: Vec) => {
     const s = sleeve(a, b)
-    return solid(s.f, s.b, 0.0048)
+    return solid(s.f, s.b, 0.0038, 0.02)
   }
-  const glove = (s: Stroke[]) => solid(chain(s), bounds(s), 0.0024)
+  const glove = (s: Stroke[]) => solid(chain(s), bounds(s), 0.0019, 0.008, seams(s))
   return {
     stock: solid(stock, [-0.03, 0.03, -0.17, 0.01, -0.46, 0.44], 0.0026),
     right: glove(right),

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Rng, hash2, smooth } from '../core/math.ts'
+import { Rng, clamp, hash2, smooth } from '../core/math.ts'
 import type { World } from '../world/world.ts'
 import { HALF, TCELL, TCELLS, TREE_STRIDE } from '../world/worldgen.ts'
 import type { Baker, Card } from './bake.ts'
@@ -99,7 +99,7 @@ export const cardStrip = (m: MeshBuilder, o: V3, d: V3, up: V3, L: number, W: nu
 const trunk = (m: MeshBuilder, H: number, R: number, r: Rng, seg: number, sides: number, bend: number): V3[] => {
   const p: V3[] = []
   const a = r.next() * 6.28
-  const ys = [-0.35, ...(seg > 5 ? [0.02, 0.16, 0.38, 0.75] : [0.2]), ...Array.from({ length: seg }, (_, k) => Math.pow((k + 1) / seg, 1.25) * H)]
+  const ys = [-0.35, ...(seg > 5 ? [-0.08, 0.06, 0.16, 0.3, 0.5, 0.85] : [0.2]), ...Array.from({ length: seg }, (_, k) => Math.pow((k + 1) / seg, 1.25) * H)]
   for (const y of ys) {
     const t = Math.max(0, y / H)
     p.push([Math.cos(a) * bend * t * t + 0.05 * Math.sin(t * 5 + a), y, Math.sin(a) * bend * t * t + 0.05 * Math.cos(t * 4 + a)])
@@ -113,13 +113,15 @@ const trunk = (m: MeshBuilder, H: number, R: number, r: Rng, seg: number, sides:
   const roots = 4 + Math.floor(a), f0 = a * 3
   for (let i = n0; i < m.count; i++) {
     const y = m.p[i * 3 + 1]!
+    m.c[i * 3] = clamp(y / H)
     if (y > 1.6) continue
     const x = m.p[i * 3]! - p[0]![0], z = m.p[i * 3 + 2]! - p[0]![2], q = Math.atan2(z, x)
-    const lobe = Math.pow(0.5 + 0.5 * Math.cos(q * (roots > 7 ? 5 : roots) + f0 + 0.8 * Math.sin(q + a)), 1.6)
-    const k = 1 + (0.12 + 1.15 * lobe) * Math.exp(-Math.max(0, y + 0.1) * 3.4)
+    const lobe = Math.pow(0.5 + 0.5 * Math.cos(q * (roots > 7 ? 5 : roots) + f0 + 0.8 * Math.sin(q + a)), 1.15)
+    const f = Math.exp(-Math.max(0, y + 0.1) * 4.2)
+    const k = 1 + (0.12 + (0.52 + 0.22 * Math.sin(q * 2 + a * 5)) * lobe) * f + 0.05 * Math.sin(q * 9 + a * 7 + y * 3) * f
     m.p[i * 3] = p[0]![0] + x * k
     m.p[i * 3 + 2] = p[0]![2] + z * k
-    const b = 0.75 * lobe * Math.exp(-Math.max(0, y) * 3)
+    const b = 0.6 * lobe * Math.exp(-Math.max(0, y) * 3)
     const nx = m.n[i * 3]!, nz = m.n[i * 3 + 2]!, l = Math.hypot(nx, b, nz)
     m.n[i * 3] = nx / l
     m.n[i * 3 + 1] = b / l
@@ -149,7 +151,7 @@ const limb = (m: MeshBuilder, o: V3, d: V3, L: number, R: number, droop: number,
 const conifer = (r: Rng, H: number, crown: number, R: number, dens: number, base: number): TreeModel => {
   const wood = new MeshBuilder(), leaf = new MeshBuilder(), wood1 = new MeshBuilder(), leaf1 = new MeshBuilder()
   const s = r.s
-  const p = trunk(wood, H, R, r, 9, 15, H * 0.014)
+  const p = trunk(wood, H, R, r, 9, 26, H * 0.014)
   r.s = s
   trunk(wood1, H, R, r, 4, 5, H * 0.014)
   const n = Math.round(430 * dens * (0.45 + H * 0.028))
@@ -192,7 +194,7 @@ const branched = (r: Rng, o: { H: number; R: number; base: number; crown: number
   for (let st = 0; st < stems; st++) {
     const s = r.s
     const bend = stems > 1 ? H * r.range(0.25, 0.5) : H * 0.05
-    const p = trunk(wood, H * (stems > 1 ? r.range(0.7, 1) : 1), o.R, r, 9, stems > 1 ? 6 : 15, bend)
+    const p = trunk(wood, H * (stems > 1 ? r.range(0.7, 1) : 1), o.R, r, 9, stems > 1 ? 6 : 26, bend)
     const after = r.s
     r.s = s
     trunk(wood1, H * (stems > 1 ? r.range(0.7, 1) : 1), o.R, r, 4, 5, bend)
@@ -378,18 +380,29 @@ const bakeCards = async (b: Baker, r: Rng) => {
 }
 export type Cards = Awaited<ReturnType<typeof bakeCards>>
 
+const plates = (p: N, around: number, per: number, gap: number) => {
+  const u = p.x.div(6), m = p.y.div(1.5), tau = Math.PI * 2
+  const bend = sin(u.mul(tau * 3).add(m.mul(4.3))).mul(0.34).add(sin(u.mul(tau * 7).sub(m.mul(9.7))).mul(0.2)).add(vnoise(vec2(p.x.mul(5), m.mul(17))).sub(0.5).mul(0.45))
+  const x = u.mul(around).add(bend).toVar()
+  const col = x.floor().mod(around).toVar()
+  const y = m.mul(per).mul(hashN(vec2(col, 7)).mul(0.6).add(0.7)).add(hashN(vec2(col, 3)).mul(9)).add(sin(x.mul(4)).mul(0.12)).toVar()
+  const e = vec2(x.fract().sub(0.5).abs(), y.fract().sub(0.5).abs().mul(0.97))
+  const side = smoothstep(0.5, 0.5 - gap, e.x), end = smoothstep(0.5, 0.5 - gap * 0.6, e.y)
+  return { h: side.mul(end.mul(0.6).add(0.4)), id: hashN(vec2(col, y.floor())) }
+}
 const BARK: Record<string, (p: N, h: N) => { c: N; n: N }> = {
   spruce: (p) => {
-    const a = vnoise(vec2(p.x.mul(9), p.y.mul(2.4))), b = vnoise(vec2(p.x.mul(26), p.y.mul(9)))
-    const k = smoothstep(0.25, 0.75, a.mul(0.6).add(b.mul(0.5)))
-    return { c: mix(vec3(0.03, 0.023, 0.018), vec3(0.125, 0.1, 0.08), k), n: k }
+    const a = plates(p, 17, 15, 0.3), f = vnoise(vec2(p.x.mul(30), p.y.mul(28))), g = vnoise(vec2(p.x.mul(2.5), p.y.mul(1.3)))
+    const k = a.h.mul(0.62).add(f.mul(0.38))
+    return { c: mix(vec3(0.026, 0.019, 0.015), mix(vec3(0.12, 0.094, 0.074), vec3(0.15, 0.135, 0.115), g), k.mul(a.id.mul(0.4).add(0.72))), n: k }
   },
   pine: (p, h) => {
-    const w = vnoise(p.mul(vec2(3, 1.4)))
-    const a = vnoise(vec2(p.x.mul(6).add(w), p.y.mul(1.7))), b = vnoise(vec2(p.x.mul(20), p.y.mul(8)))
-    const k = smoothstep(0.3, 0.62, a.mul(0.75).add(b.mul(0.3)))
-    const lo = mix(vec3(0.028, 0.02, 0.015), vec3(0.15, 0.108, 0.078), k), hi = mix(vec3(0.16, 0.07, 0.028), vec3(0.32, 0.155, 0.066), b)
-    return { c: mix(lo, hi, smoothstep(0.32, 0.62, h.add(w.mul(0.12)))), n: k }
+    const a = plates(p, 9, 4.6, 0.34), b = plates(p.add(vec2(0.4, 9)), 21, 13, 0.25), f = vnoise(vec2(p.x.mul(26), p.y.mul(40))), w = vnoise(p.mul(vec2(3, 1.4)))
+    const k = a.h.mul(0.62).add(b.h.mul(a.h).mul(0.2)).add(f.mul(0.18)).toVar()
+    const lo = mix(vec3(0.02, 0.013, 0.01), mix(vec3(0.15, 0.106, 0.077), vec3(0.19, 0.155, 0.125), b.id), k.mul(a.id.mul(0.3).add(0.8)))
+    const hi = mix(vec3(0.13, 0.055, 0.022), vec3(0.3, 0.145, 0.062), b.h.mul(0.5).add(f.mul(0.3)).add(b.id.mul(0.2)))
+    const up = smoothstep(0.3, 0.55, h.add(w.mul(0.12)))
+    return { c: mix(lo, hi, up), n: k.mul(up.mul(-0.75).add(1)) }
   },
   birch: (p, h) => {
     const a = vnoise(vec2(p.x.mul(2.2), p.y.mul(17))), b = vnoise(vec2(p.x.mul(1.4), p.y.mul(3.2))), g = vnoise(vec2(p.x.mul(11), p.y.mul(60)))
@@ -524,12 +537,21 @@ export class Forest {
       const u = uv()
       const b = BARK[k.bark]!(u.mul(vec2(3, 3)), attribute('color', 'vec3').x)
       pB.assign(b.n)
-      const mossy = smoothstep(0.52, 0.74, vnoise(positionWorld.xz.mul(3).add(positionWorld.y)).mul(0.5).add(n.z.mul(-0.25)).add(smoothstep(3.5, 0, positionWorld.y.sub(attribute('iPos', 'vec4').y)).mul(0.5)))
-      const c = mix(b.c, mix(vec3(0.035, 0.05, 0.012), vec3(0.1, 0.12, 0.028), vnoise(u.mul(vec2(60, 40)))), mossy.mul(0.85))
+      const mossy = smoothstep(0.6, 0.7, vnoise(positionWorld.xz.mul(3).add(positionWorld.y)).mul(0.32).add(vnoise(u.mul(vec2(22, 26))).mul(0.2)).add(n.z.mul(-0.25)).add(smoothstep(3.5, 0, positionWorld.y.sub(attribute('iPos', 'vec4').y)).mul(0.5)))
+      const hg = positionWorld.y.sub(this.tex.groundH(positionWorld.xz)), foot = smoothstep(0.16, 0.0, hg.sub(vnoise(positionWorld.xz.mul(9)).mul(0.13)).sub(vnoise(positionWorld.xz.mul(31)).mul(0.05)))
+      const bk = mix(b.c, mix(vec3(0.03, 0.042, 0.011), vec3(0.085, 0.1, 0.026), vnoise(u.mul(vec2(60, 40)))), mossy.mul(0.85))
+      const c = mix(bk, mix(vec3(0.03, 0.021, 0.013), vec3(0.085, 0.056, 0.03), vnoise(positionWorld.xz.mul(43).add(positionWorld.y.mul(37)))), foot.mul(0.92))
       return vec4(c.mul(U.wet.mul(-0.4).add(1)), 1)
     })()
-    const dh = vec2(pB.dFdx(), pB.dFdy())
-    m.normalNode = normalize(toView(n).sub(vec3(dh.x, dh.y, 0).mul(0.55)))
+    const vn = toView(n), vp = T.positionView, dx = vp.dFdx(), dy = vp.dFdy()
+    const r1 = dy.cross(vn), r2 = vn.cross(dx), det = dx.dot(r1)
+    if (lod === 0) m.normalNode = Fn(() => {
+      const u = uv().mul(3).toVar(), h = attribute('color', 'vec3').x
+      const at = (q: N) => BARK[k.bark]!(q, h).n.mul(0.024)
+      const h0 = pB.mul(0.024), gx = at(u.add(u.dFdx())).sub(h0), gy = at(u.add(u.dFdy())).sub(h0)
+      return normalize(det.abs().mul(vn).sub(r1.mul(gx).add(r2.mul(gy)).mul(det.sign())))
+    })()
+    else m.normalNode = normalize(vn)
     m.aoNode = this.tex.canopyAO(positionWorld, positionWorld.y.sub(attribute('iPos', 'vec4').y))
     m.maskNode = this.fade(lod)
     m.maskShadowNode = T.bool(true)
@@ -909,7 +931,11 @@ export class Grass {
       show.mulAssign(mix(1, smoothstep(0.36, 0.47, rp.add(B.y.sub(0.5).mul(0.1))), smoothstep(-0.02, 0.1, deep)))
       const stem = max(T.step(bi ? 0.95 : 0.9, B.z).mul(meadow).mul(reed.oneMinus()), T.step(0.8, B.z).mul(reed)).toVar()
       const hgt = mix(mix(mix(0.33, 0.72, nz.mul(0.6).add(n2.mul(0.5)).mul(nz.add(0.35)).clamp(0, 1)), mix(0.3, 0.7, n2), wetl.mul(0.8)), n2.mul(0.5).add(1.2), reed).mul(A.z).mul(mix(1, 0.5, forest)).mul(stem.mul(0.55).add(1)).mul(mix(1, 0.85, dt.r.mul(wetl.oneMinus()))).toVar()
-      const pr = float(0).toVar(), prd = vec2(0).toVar()
+      const kin = vnoise(root.div(9.7).add(70)).mul(0.7).add(vnoise(root.div(2.9).add(33)).mul(0.3)).toVar()
+      const lodge = smoothstep(0.6, 0.78, vnoise(root.div(4.3).add(120)).mul(0.75).add(vnoise(root.div(1.1).add(7)).mul(0.25))).mul(reed.oneMinus()).toVar()
+      const fall = kin.mul(9).add(nz.mul(3))
+      const pr = float(0).toVar(), prd = vec2(cos(fall), sin(fall)).mul(lodge.mul(0.75)).toVar()
+      hgt.mulAssign(lodge.mul(-0.3).add(1).mul(mix(0.72, 1.28, smoothstep(0.3, 0.7, kin))))
       if (bi < 2) for (let i = 0; i < 12; i++) {
         const e = this.pressN.element(i)
         const v = root.sub(e.xy)
@@ -945,7 +971,7 @@ export class Grass {
       }
       const cur = bendAt(false), pre = bendAt(true)
       const side = vec2(dir.y.negate(), dir.x)
-      const w = B.x.mul(mix(0.0036, 0.006, reed.max(wetl.mul(0.6)))).mul(mix(t.oneMinus().mul(0.85).add(0.15), mix(0.3, smoothstep(0.68, 0.8, t).mul(smoothstep(1.02, 0.86, t)).mul(1.5).add(0.3), T.step(bi, 0.5)), stem)).mul(d.mul(0.012).add(1).min(2.4))
+      const w = B.x.mul(mix(mix(0.0019, 0.0052, B.y.mul(B.y)), 0.006, reed.max(wetl.mul(0.6)))).mul(mix(t.oneMinus().mul(0.85).add(0.15), mix(0.3, smoothstep(0.68, 0.8, t).mul(smoothstep(1.02, 0.86, t)).mul(1.5).add(0.3), T.step(bi, 0.5)), stem)).mul(d.mul(0.012).add(1).min(2.4))
       const sw = vec3(side.x.mul(w), 0, side.y.mul(w))
       const o = vec3(bp.x, y.sub(0.015), bp.y)
       const bn = normalize(vec3(cur.n.x.mul(cos(cur.th).negate()), sin(cur.th).add(0.35), cur.n.y.mul(cos(cur.th).negate())))
@@ -953,6 +979,8 @@ export class Grass {
       vN.assign(normalize(mix(bn.add(vec3(side.x, 0, side.y).mul(B.x.sign().mul(0.4))), gn, smoothstep(5, 70, d).mul(0.75).add(0.15))))
       const base = groundTint(root, sp, dt)
       const gr = mix(vec3(0.29, 0.225, 0.092), vec3(0.135, 0.155, 0.038), smoothstep(0.3, 0.75, B.y.mul(0.5).add(sp.g.mul(0.4)).add(nz.mul(0.25)))).toVar()
+      gr.assign(mix(gr, mix(vec3(0.25, 0.125, 0.055), vec3(0.17, 0.085, 0.04), B.z), smoothstep(0.58, 0.7, kin).mul(smoothstep(0.75, 0.35, B.y)).mul(0.75)))
+      gr.assign(mix(gr, vec3(0.37, 0.31, 0.185), smoothstep(0.42, 0.28, kin).mul(B.z).mul(0.8)))
       gr.assign(mix(gr, vec3(0.33, 0.25, 0.125), stem))
       gr.assign(mix(gr, mix(vec3(0.24, 0.19, 0.075), vec3(0.13, 0.14, 0.04), B.y), wetl.mul(0.8)))
       gr.assign(mix(gr, mix(vec3(0.3, 0.225, 0.11), vec3(0.17, 0.165, 0.055), smoothstep(0.35, 0.75, B.z.mul(0.5).add(nz.mul(0.5)))), reed.mul(0.8)))
@@ -969,7 +997,7 @@ export class Grass {
     m.colorNode = vec4(vC.mul(U.wet.mul(-0.28).add(1)), 1)
     m.normalNode = toView(normalize(vN)).mul(select(frontFacing, 1, 1))
     m.aoNode = vAo
-    m.trans = vec3(1.05, 1.0, 0.5).mul(0.95)
+    m.trans = vec3(1.05, 1.0, 0.5).mul(0.8)
     m.gloss = 0.05
     return m as THREE.Material
   }

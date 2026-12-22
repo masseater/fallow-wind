@@ -159,7 +159,11 @@ export class Session {
       }
     })
     const n = near as Trace | null
-    if (n) this.player.place(n.x - Math.sin(n.yaw) * 2.3 + Math.cos(n.yaw) * 0.5, n.z + Math.cos(n.yaw) * 2.3 + Math.sin(n.yaw) * 0.5, n.yaw)
+    if (n) for (const [side, off] of [[1, 13], [-1, 13], [1, 10], [-1, 10], [1, 6]] as const) {
+      const x = n.x + Math.cos(n.yaw) * side * off, z = n.z + Math.sin(n.yaw) * side * off
+      this.player.place(x, z, n.yaw - side * Math.atan2(off, 7))
+      if (!A.nav.bad(x, z) && W.waterDepth(x, z) < 0.05) break
+    }
     this.player.pitch = -0.2
     e.lead = { dir: Math.atan2(this.player.x - L.x, -(this.player.z - L.z)), until: e.hours + 4 }
     e.update(0)

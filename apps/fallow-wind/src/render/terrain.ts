@@ -20,6 +20,41 @@ const vnoise3 = Fn(([p]: N[]) => {
   return mix(mix(row(0, 0), row(1, 0), u.y), mix(row(0, 1), row(1, 1), u.y), u.z)
 }).setLayout({ name: 'vnoise3', type: 'float', inputs: [{ name: 'p', type: 'vec3' }] })
 
+const cell3 = Fn(([p]: N[]) => {
+  const b = floor(p.sub(0.5)).toVar()
+  const d1 = float(9).toVar(), d2 = float(9).toVar(), id = vec3(0).toVar()
+  for (let i = 0; i < 8; i++) {
+    const c = b.add(vec3(i & 1, (i >> 1) & 1, i >> 2)).toVar()
+    const h = fract(T.sin(vec3(c.dot(vec3(127.1, 311.7, 74.7)), c.dot(vec3(269.5, 183.3, 246.1)), c.dot(vec3(113.5, 271.9, 124.6)))).mul(43758.5453)).toVar()
+    const e = c.add(0.5).add(h.sub(0.5).mul(0.62)).sub(p).abs().toVar()
+    const d = max(e.x, max(e.y, e.z)).mul(0.55).add(e.length().mul(0.45)).toVar()
+    T.If(d.lessThan(d1), () => {
+      d2.assign(d1)
+      d1.assign(d)
+      id.assign(h)
+    }).Else(() => {
+      d2.assign(T.min(d2, d))
+    })
+  }
+  return vec4(id, d2.sub(d1))
+}).setLayout({ name: 'cell3', type: 'vec4', inputs: [{ name: 'p', type: 'vec3' }] })
+export const fracture = Fn(([p, dist, size]: N[]) => {
+  const w = vnoise3(p.div(size.mul(2.2))).sub(0.5).mul(size.mul(1.5)).toVar()
+  const open = smoothstep(0.35, 0.7, vnoise3(p.div(size.mul(0.9)).add(31))).toVar()
+  const q = vec3(p.x.mul(0.86).add(p.z.mul(0.5)).add(w), p.y.mul(2.7).add(p.x.mul(0.5)).add(p.z.mul(0.3)).add(w), p.z.mul(0.55).sub(p.x.mul(0.32)).sub(w)).div(size).toVar()
+  const g = vec3(0).toVar(), s = float(1).toVar()
+  for (const [f, reach, amp] of [[0.42, 420, 1], [1.15, 120, 0.85], [3.9, 34, 0.55]] as const) {
+    const k = smoothstep(size.mul(reach), size.mul(reach * 0.35), dist).toVar()
+    T.If(k.greaterThan(0.01), () => {
+      const c = cell3(q.mul(f).add(f * 7)).toVar()
+      const e = dist.mul(0.0012).mul(f).div(size).toVar()
+      const crack = smoothstep(e.add(0.032), e.mul(0.4), c.w).mul(open.mul(0.85).add(0.15))
+      g.addAssign(c.xyz.sub(0.5).mul(vec3(1, 1.3, 1)).mul(k.mul(amp)))
+      s.mulAssign(crack.mul(k).mul(0.55).oneMinus().mul(mix(1, c.x.mul(0.34).add(0.83), k)))
+    })
+  }
+  return vec4(g, s)
+}).setLayout({ name: 'fracture', type: 'vec4', inputs: [{ name: 'p', type: 'vec3' }, { name: 'dist', type: 'float' }, { name: 'size', type: 'float' }] })
 export const rockDetail = Fn(([p, dist]: N[]) => {
   const r = vec4(0, 0, 0, 1).toVar()
   T.If(dist.lessThan(38), () => {
@@ -151,13 +186,13 @@ export class Terrain {
       const tint = groundTint(p, sp, dt).toVar()
       const open = forest.oneMinus().mul(rock.oneMinus()).mul(bank.oneMinus())
       const gf = smoothstep(4, 26, dist)
-      al.assign(mix(al, tint.mul(T.dot(al, vec3(3.4)).mul(0.5).add(0.62)), open.mul(gf.mul(0.55).add(0.33))))
-      al.mulAssign(mix(1, mix(0.6, 1, smoothstep(30, 130, dist)), open.mul(dt.g.mul(0.9).oneMinus())))
+      al.assign(mix(al, tint.mul(T.dot(al, vec3(3.4)).mul(0.5).add(0.62)), open.mul(gf.mul(0.62).add(0.33))))
+      al.mulAssign(mix(1, mix(0.36, 1, smoothstep(24, 150, dist)), open.mul(dt.g.mul(0.9).oneMinus())))
       const mot = vnoise(p.mul(0.9)).mul(0.45).add(vnoise(p.mul(2.7)).mul(0.35)).add(vnoise(p.mul(7.3)).mul(0.2)).toVar()
       al.mulAssign(mix(vec3(1), mix(vec3(0.5, 0.56, 0.5), vec3(1.5, 1.4, 1.2), smoothstep(0.3, 0.7, mot)), open.mul(smoothstep(9, 28, dist)).mul(smoothstep(420, 120, dist).mul(0.8).add(0.2))))
       const cano = mix(vec3(0.017, 0.026, 0.0115), vec3(0.036, 0.042, 0.014), vnoise(p.div(13)))
       const birch = smoothstep(0.55, 0.75, vnoise(p.div(95).add(7))).mul(0.4)
-      al.assign(mix(al, mix(cano, vec3(0.12, 0.085, 0.018), birch).mul(n1.mul(0.7).add(0.6)), sp.r.mul(smoothstep(500, 1700, dist)).mul(0.9)))
+      al.assign(mix(al, mix(cano, vec3(0.12, 0.085, 0.018), birch).mul(n1.mul(0.7).add(0.6)).mul(mix(1, mix(0.45, 1.5, vnoise(p.div(4.3))), inside.oneMinus())), sp.r.mul(smoothstep(500, 1700, dist).max(inside.oneMinus())).mul(0.92)))
       const high = smoothstep(70, 150, positionWorld.y).mul(forest.oneMinus())
       const hp = smoothstep(0.46, 0.66, vnoise(p.div(61)).mul(0.5).add(vnoise(p.div(17)).mul(0.5))).toVar()
       al.assign(mix(al, mix(vec3(0.098, 0.045, 0.026), vec3(0.052, 0.05, 0.022), n3), high.mul(hp).mul(rock.oneMinus()).mul(0.65).mul(smoothstep(8, 50, dist))))
@@ -169,14 +204,12 @@ export class Terrain {
       const fineN = B.sample(T.select(slope.greaterThan(0.36), side.mul(3.7), s0.mul(1.9))).depth(4).xy.mul(2).sub(1).mul(smoothstep(45, 5, dist)).mul(rock).toVar()
       const crease = float(0).toVar(), cg = vec3(0).toVar(), grit = float(1).toVar()
       T.If(rock.greaterThan(0.02), () => {
-        const tilt = vec3(positionWorld.x, positionWorld.y.mul(1.9).add(p.x.mul(0.4)).add(p.y.mul(0.24)), positionWorld.z).toVar()
-        const f = (v: N) => vnoise3(v.div(7.5)).mul(2).sub(1).abs().mul(0.46).add(vnoise3(v.div(2.6).add(17)).mul(2).sub(1).abs().mul(0.34)).add(vnoise3(v.div(0.85).add(5)).mul(2).sub(1).abs().mul(0.2))
-        const a = f(tilt).toVar(), e = dist.mul(0.004).add(0.14).toVar()
-        cg.assign(vec3(f(tilt.add(vec3(e, 0, 0))).sub(a), f(tilt.add(vec3(0, e, 0))).sub(a), f(tilt.add(vec3(0, 0, e))).sub(a)).div(e))
-        crease.assign(smoothstep(0.24, 0.04, a))
-        const rd = rockDetail(positionWorld, dist.mul(U.lod.min(4))).toVar()
-        cg.addAssign(rd.xyz)
-        grit.assign(mix(1, fine.a.mul(1.5).add(0.25), smoothstep(55, 8, dist)).mul(rd.w))
+        const fr = fracture(positionWorld, dist, float(3.2)).toVar()
+        cg.assign(fr.xyz.mul(mix(0.5, 1.25, smoothstep(0.05, 0.3, slope))))
+        grit.assign(fr.w)
+        const rd = rockDetail(positionWorld, dist).toVar()
+        cg.addAssign(rd.xyz.mul(0.6))
+        grit.mulAssign(mix(1, fine.a.mul(1.5).add(0.25), smoothstep(55, 8, dist)).mul(rd.w))
       })
       const rc = mix(vec3(0.56, 0.56, 0.545), vec3(1.06, 1.06, 1.02), band.mul(0.65).add(n1.mul(0.35)))
       al.assign(mix(al, mix(al.mul(rc), vec3(0.105, 0.108, 0.062), lichen.mul(0.55)).mul(crease.mul(0.55).oneMinus()).mul(grit), rock))

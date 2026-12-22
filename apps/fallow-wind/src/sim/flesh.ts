@@ -1,4 +1,5 @@
 import { Noise, clamp, lerp, smooth } from '../core/math.ts'
+import { relief, slabDist, slabs, tubeDist, type Slab } from './body.ts'
 import { BONE, NB, PARENT, SPECIES, type P3, type Species } from './species.ts'
 
 type V = [number, number, number]
@@ -31,28 +32,14 @@ export const prims = (s: Species, male: boolean): Prim[] => {
     p(bR, [-a[0], a[1], a[2]], [-b[0], b[1], b[2]], ra, rb, sx, k, cut)
   }
   const B = BONE
-  const mid = (a: P3, b: P3, t: number): V => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]
   const off = (a: P3, x: number, y: number, z: number): V => [a[0] + x, a[1] + y, a[2] + z]
   const u = s.id === 4 ? 0.26 : s.id === 1 ? 1.75 : 1
-  const limb = (o2: { arm: [number, number]; fore: [number, number]; can: [number, number]; thigh: [number, number]; shin: [number, number]; met: [number, number]; joint: number }) => {
-    both(B.humL, B.humR, off(j.hum, 0, 0, 0), j.rad, o2.arm[0], o2.arm[1], 0.8, 0.05 * u)
-    both(B.radL, B.radR, j.rad, mid(j.rad, j.can, 0.45), o2.fore[0], lerp(o2.fore[0], o2.fore[1], 0.72), 0.85, 0.03 * u)
-    both(B.radL, B.radR, mid(j.rad, j.can, 0.45), j.can, lerp(o2.fore[0], o2.fore[1], 0.72), o2.fore[1], 0.9, 0.02 * u)
-    both(B.canL, B.canR, off(j.can, 0, 0.012 * u, -0.004 * u), off(j.can, 0, -0.02 * u, -0.004 * u), o2.fore[1] * 1.18, o2.fore[1] * 1.1, 0.95, 0.014 * u)
-    both(B.canL, B.canR, j.can, off(j.fet, 0, 0.02 * u, 0), o2.can[0], o2.can[1], 0.88, 0.014 * u)
-    both(B.canL, B.canR, off(j.can, 0, -0.03 * u, 0.012 * u), off(j.fet, 0, 0.03 * u, 0.014 * u), o2.can[0] * 0.62, o2.can[1] * 0.7, 0.8, 0.012 * u)
-    both(B.canL, B.canR, j.fet, off(j.fet, 0, 0.004, 0.006 * u), o2.joint, o2.joint, 0.95, 0.014 * u)
-    both(B.femL, B.femR, off(j.fem, -0.02 * u, 0.01 * u, 0), off(j.tib, -0.012 * u, 0.02 * u, 0.02 * u), o2.thigh[0], o2.thigh[1], 0.62, 0.07 * u)
-    both(B.tibL, B.tibR, off(j.tib, -0.005 * u, 0, 0.018 * u), mid(j.tib, j.met, 0.5), o2.shin[0], lerp(o2.shin[0], o2.shin[1], 0.62), 0.72, 0.035 * u)
-    both(B.tibL, B.tibR, mid(j.tib, j.met, 0.5), j.met, lerp(o2.shin[0], o2.shin[1], 0.62), o2.shin[1], 0.8, 0.02 * u)
-    both(B.metL, B.metR, off(j.met, 0, 0.016 * u, 0.008 * u), off(j.met, 0, -0.03 * u, -0.004 * u), o2.shin[1] * 0.95, o2.shin[1] * 1.05, 0.85, 0.014 * u)
-    both(B.metL, B.metR, j.met, off(j.fetH, 0, 0.02 * u, 0), o2.met[0], o2.met[1], 0.86, 0.014 * u)
-    both(B.metL, B.metR, j.fetH, off(j.fetH, 0, 0.004, 0.006 * u), o2.joint, o2.joint, 0.95, 0.014 * u)
+  const limb = (o2: { joint: number }) => {
     if (s.id < 3) {
       both(B.hoofL, B.hoofR, j.fet, off(j.hoof, 0, 0.045 * u, 0.012 * u), o2.joint * 0.86, o2.joint * 0.92, 1, 0.01 * u)
       both(B.toeL, B.toeR, j.fetH, off(j.toe, 0, 0.045 * u, 0.012 * u), o2.joint * 0.86, o2.joint * 0.92, 1, 0.01 * u)
     } else {
-      const q = s.id === 3 ? 1 : 0.34
+      const q = s.id === 3 ? 1.22 : 0.34
       for (const [bl, br, t, f] of [[B.hoofL, B.hoofR, j.hoof, j.fet], [B.toeL, B.toeR, j.toe, j.fetH]] as const) {
         both(bl, br, f, off(t, 0, 0.026 * q, 0.02 * q), o2.joint * 0.95, 0.026 * q, 1.1, 0.014 * u)
         for (const dx of [-0.026, -0.009, 0.009, 0.026]) both(bl, br, off(t, dx * 0.6 * q, 0.022 * q, 0.01 * q), off(t, dx * q, 0.014 * q, -0.03 * q - 0.01 * q * (Math.abs(dx) < 0.02 ? 1 : 0)), 0.013 * q, 0.012 * q, 1, 0.006 * q)
@@ -60,22 +47,6 @@ export const prims = (s: Species, male: boolean): Prim[] => {
     }
   }
   if (s.id === 0) {
-    p(B.pelvis, [0, 0.815, 0.44], [0, 0.785, 0.33], 0.125, 0.14, 0.92, 0.08)
-    p(B.pelvis, [0, 0.865, 0.5], [0, 0.875, 0.36], 0.068, 0.07, 0.95, 0.08)
-    p(B.loin, [0, 0.785, 0.3], [0, 0.742, 0.1], 0.134, 0.17, 0.88, 0.1)
-    p(B.loin, [0, 0.862, 0.34], [0, 0.872, 0.08], 0.066, 0.07, 1, 0.09)
-    p(B.thorax, [0, 0.725, 0.08], [0, 0.715, -0.16], 0.18, 0.2, 0.8, 0.1)
-    p(B.thorax, [0, 0.705, -0.16], [0, 0.69, -0.34], 0.198, 0.158, 0.72, 0.1)
-    p(B.thorax, [0, 0.875, -0.02], [0, 0.898, -0.25], 0.062, 0.058, 0.85, 0.1)
-    p(B.chest, [0, 0.72, -0.34], [0, 0.7, -0.45], 0.13, 0.085, 0.8, 0.08)
-    both(B.scapL, B.scapR, [0.05, 0.86, -0.25], [0.104, 0.67, -0.4], 0.055, 0.084, 0.62, 0.042)
-    both(B.scapL, B.scapR, [0.085, 0.72, -0.3], [0.102, 0.62, -0.3], 0.077, 0.068, 0.55, 0.038)
-    both(B.femL, B.femR, [0.07, 0.78, 0.43], [0.106, 0.63, 0.4], 0.127, 0.1, 0.58, 0.045)
-    both(B.femL, B.femR, [0.075, 0.76, 0.5], [0.095, 0.62, 0.475], 0.074, 0.06, 0.7, 0.045)
-    const nk = male ? 1.16 : 0.95
-    p(B.neck1, [0, 0.785, -0.36], [0, 0.935, -0.54], 0.135 * nk, 0.095 * nk, 0.74, 0.08)
-    p(B.neck2, [0, 0.935, -0.54], [0, 1.135, -0.648], 0.095 * nk, 0.066 * nk, 0.8, 0.06)
-    p(B.neck1, [0, 0.72, -0.45], [0, 0.9, -0.585], 0.07 * nk, 0.05 * nk, 0.8, 0.07)
     p(B.head, [0, 1.182, -0.675], [0, 1.178, -0.725], 0.06, 0.058, 0.9, 0.035)
     p(B.head, [0, 1.198, -0.7], [0, 1.165, -0.785], 0.046, 0.043, 1.05, 0.03)
     p(B.head, [0, 1.15, -0.76], [0, 1.09, -0.895], 0.047, 0.03, 0.78, 0.03)
@@ -86,49 +57,24 @@ export const prims = (s: Species, male: boolean): Prim[] => {
     both(B.head, B.head, [0.04, 1.19, -0.765], [0.038, 1.186, -0.79], 0.017, 0.015, 0.8, 0.014)
     both(B.head, B.head, [0.053, 1.178, -0.778], [0.053, 1.178, -0.778], 0.0125, 0.0125, 1, 0.006, true)
     both(B.head, B.head, [0.0165, 1.088, -0.947], [0.02, 1.083, -0.932], 0.0055, 0.006, 1, 0.005, true)
-    limb({ arm: [0.078, 0.062], fore: [0.052, 0.0235], can: [0.0195, 0.017], thigh: [0.115, 0.075], shin: [0.066, 0.0255], met: [0.0225, 0.0185], joint: 0.0225 })
+    limb({ joint: 0.0225 })
     p(B.tail1, [0, 0.875, 0.545], [0, 0.8, 0.622], 0.034, 0.036, 1.2, 0.035)
     p(B.tail2, [0, 0.8, 0.625], [0, 0.665, 0.645], 0.036, 0.013, 1.35, 0.03)
   } else if (s.id === 1) {
-    p(B.pelvis, [0, 1.5, 0.82], [0, 1.45, 0.6], 0.235, 0.27, 0.86, 0.15)
-    p(B.pelvis, [0, 1.6, 0.92], [0, 1.65, 0.6], 0.11, 0.12, 0.9, 0.15)
-    p(B.loin, [0, 1.43, 0.56], [0, 1.38, 0.16], 0.285, 0.345, 0.82, 0.18)
-    p(B.loin, [0, 1.67, 0.6], [0, 1.72, 0.1], 0.1, 0.12, 0.9, 0.17)
-    p(B.thorax, [0, 1.38, 0.16], [0, 1.37, -0.3], 0.35, 0.36, 0.74, 0.18)
-    p(B.thorax, [0, 1.37, -0.3], [0, 1.36, -0.58], 0.35, 0.27, 0.66, 0.18)
-    p(B.thorax, [0, 1.72, -0.05], [0, 1.84, -0.36], 0.12, 0.13, 0.75, 0.2)
-    p(B.chest, [0, 1.72, -0.42], [0, 1.6, -0.68], 0.19, 0.19, 0.7, 0.18)
-    p(B.chest, [0, 1.36, -0.6], [0, 1.32, -0.74], 0.19, 0.12, 0.72, 0.15)
-    both(B.scapL, B.scapR, [0.09, 1.74, -0.36], [0.182, 1.34, -0.62], 0.11, 0.148, 0.58, 0.08)
-    both(B.scapL, B.scapR, [0.15, 1.44, -0.46], [0.17, 1.22, -0.44], 0.14, 0.115, 0.52, 0.11)
-    both(B.femL, B.femR, [0.12, 1.45, 0.78], [0.182, 1.16, 0.72], 0.218, 0.165, 0.58, 0.09)
-    both(B.femL, B.femR, [0.13, 1.42, 0.91], [0.155, 1.15, 0.85], 0.125, 0.1, 0.7, 0.13)
-    p(B.neck1, [0, 1.6, -0.6], [0, 1.72, -0.92], 0.235, 0.18, 0.66, 0.15)
-    p(B.neck2, [0, 1.72, -0.92], [0, 1.87, -1.13], 0.18, 0.135, 0.72, 0.11)
-    p(B.neck1, [0, 1.42, -0.72], [0, 1.6, -0.98], 0.12, 0.09, 0.75, 0.13)
     p(B.head, [0, 1.92, -1.18], [0, 1.9, -1.3], 0.115, 0.108, 0.82, 0.06)
     p(B.head, [0, 1.9, -1.28], [0, 1.73, -1.52], 0.098, 0.082, 0.72, 0.06)
     p(B.head, [0, 1.73, -1.52], [0, 1.6, -1.68], 0.09, 0.092, 0.8, 0.05)
     p(B.head, [0, 1.585, -1.69], [0, 1.54, -1.71], 0.082, 0.064, 0.88, 0.04)
     p(B.jaw, [0, 1.79, -1.22], [0, 1.66, -1.4], 0.078, 0.055, 0.7, 0.06)
     p(B.jaw, [0, 1.66, -1.4], [0, 1.53, -1.6], 0.052, 0.04, 0.85, 0.035)
-    p(B.jaw, [0, 1.68, -1.2], [0, male ? 1.44 : 1.56, -1.21], 0.04, 0.032, 0.55, 0.05)
+    p(B.jaw, [0, 1.72, -1.2], [0, male ? 1.52 : 1.6, -1.23], 0.075, 0.045, 0.45, 0.12)
+    p(B.jaw, [0, 1.54, -1.23], [0, male ? 1.42 : 1.56, -1.22], 0.045, 0.022, 0.5, 0.06)
     both(B.head, B.head, [0.072, 1.9, -1.33], [0.066, 1.885, -1.37], 0.032, 0.028, 0.8, 0.028)
     both(B.head, B.head, [0.098, 1.885, -1.355], [0.098, 1.885, -1.355], 0.018, 0.018, 1, 0.01, true)
     both(B.head, B.head, [0.058, 1.6, -1.765], [0.066, 1.58, -1.735], 0.016, 0.019, 0.8, 0.012, true)
-    limb({ arm: [0.14, 0.115], fore: [0.096, 0.05], can: [0.041, 0.035], thigh: [0.21, 0.135], shin: [0.12, 0.055], met: [0.047, 0.037], joint: 0.045 })
+    limb({ joint: 0.045 })
     p(B.tail1, [0, 1.6, 1.0], [0, 1.47, 1.07], 0.042, 0.025, 1.1, 0.05)
   } else if (s.id === 2) {
-    p(B.pelvis, [0, 0.57, 0.43], [0, 0.55, 0.3], 0.155, 0.18, 0.85, 0.09)
-    p(B.loin, [0, 0.545, 0.28], [0, 0.535, 0.05], 0.185, 0.215, 0.82, 0.11)
-    p(B.loin, [0, 0.67, 0.3], [0, 0.71, 0.05], 0.07, 0.085, 0.85, 0.11)
-    p(B.thorax, [0, 0.54, 0.06], [0, 0.54, -0.2], 0.22, 0.235, 0.78, 0.11)
-    p(B.thorax, [0, 0.54, -0.2], [0, 0.54, -0.38], 0.235, 0.19, 0.74, 0.11)
-    p(B.thorax, [0, 0.735, 0.0], [0, 0.765, -0.24], 0.075, 0.075, 0.62, 0.11)
-    p(B.chest, [0, 0.62, -0.34], [0, 0.61, -0.5], 0.2, 0.155, 0.76, 0.1)
-    both(B.scapL, B.scapR, [0.085, 0.66, -0.26], [0.13, 0.48, -0.39], 0.08, 0.105, 0.6, 0.08)
-    both(B.femL, B.femR, [0.09, 0.56, 0.4], [0.12, 0.42, 0.36], 0.135, 0.105, 0.62, 0.09)
-    p(B.neck1, [0, 0.64, -0.38], [0, 0.65, -0.55], 0.18, 0.14, 0.76, 0.09)
     p(B.head, [0, 0.665, -0.6], [0, 0.63, -0.7], 0.115, 0.095, 0.82, 0.06)
     p(B.head, [0, 0.64, -0.68], [0, 0.495, -0.91], 0.098, 0.06, 0.8, 0.05)
     p(B.head, [0, 0.49, -0.92], [0, 0.445, -0.985], 0.057, 0.05, 0.95, 0.025)
@@ -139,21 +85,10 @@ export const prims = (s: Species, male: boolean): Prim[] => {
     both(B.head, B.head, [0.058, 0.655, -0.735], [0.054, 0.64, -0.765], 0.02, 0.018, 0.8, 0.02)
     both(B.head, B.head, [0.073, 0.635, -0.755], [0.073, 0.635, -0.755], 0.0095, 0.0095, 1, 0.006, true)
     both(B.head, B.head, [0.0155, 0.438, -1.045], [0.0155, 0.44, -1.02], 0.0085, 0.008, 0.8, 0.005, true)
-    limb({ arm: [0.085, 0.07], fore: [0.058, 0.032], can: [0.0285, 0.026], thigh: [0.12, 0.088], shin: [0.07, 0.034], met: [0.03, 0.0265], joint: 0.0285 })
+    limb({ joint: 0.0285 })
     p(B.tail1, [0, 0.655, 0.55], [0, 0.55, 0.605], 0.02, 0.012, 1, 0.03)
     p(B.tail2, [0, 0.55, 0.605], [0, 0.375, 0.61], 0.011, 0.012, 1, 0.012)
   } else if (s.id === 3) {
-    p(B.pelvis, [0, 0.635, 0.37], [0, 0.62, 0.27], 0.1, 0.108, 0.86, 0.07)
-    p(B.loin, [0, 0.635, 0.26], [0, 0.62, 0.1], 0.094, 0.115, 0.8, 0.08)
-    p(B.loin, [0, 0.69, 0.3], [0, 0.71, 0.05], 0.05, 0.055, 0.9, 0.08)
-    p(B.thorax, [0, 0.61, 0.1], [0, 0.58, -0.16], 0.138, 0.172, 0.76, 0.08)
-    p(B.thorax, [0, 0.58, -0.16], [0, 0.585, -0.32], 0.172, 0.138, 0.7, 0.08)
-    p(B.thorax, [0, 0.715, 0], [0, 0.735, -0.22], 0.052, 0.052, 0.8, 0.08)
-    both(B.scapL, B.scapR, [0.048, 0.7, -0.22], [0.09, 0.55, -0.34], 0.052, 0.07, 0.62, 0.035)
-    both(B.femL, B.femR, [0.06, 0.62, 0.35], [0.095, 0.47, 0.29], 0.112, 0.082, 0.58, 0.038)
-    p(B.neck1, [0, 0.66, -0.29], [0, 0.735, -0.48], 0.135, 0.12, 0.92, 0.08)
-    p(B.neck2, [0, 0.73, -0.47], [0, 0.79, -0.585], 0.12, 0.098, 0.98, 0.06)
-    p(B.neck1, [0, 0.59, -0.36], [0, 0.68, -0.525], 0.09, 0.078, 1, 0.07)
     p(B.head, [0, 0.815, -0.605], [0, 0.812, -0.66], 0.074, 0.064, 1.02, 0.04)
     both(B.head, B.head, [0.034, 0.775, -0.605], [0.05, 0.757, -0.648], 0.06, 0.044, 0.85, 0.04)
     p(B.head, [0, 0.8, -0.67], [0, 0.762, -0.755], 0.049, 0.04, 0.95, 0.024)
@@ -162,25 +97,15 @@ export const prims = (s: Species, male: boolean): Prim[] => {
     p(B.jaw, [0, 0.755, -0.665], [0, 0.72, -0.83], 0.03, 0.018, 0.95, 0.018)
     both(B.head, B.head, [0.034, 0.822, -0.688], [0.031, 0.814, -0.706], 0.014, 0.012, 0.9, 0.014)
     both(B.head, B.head, [0.042, 0.807, -0.703], [0.042, 0.807, -0.703], 0.0085, 0.0085, 1, 0.005, true)
-    limb({ arm: [0.062, 0.052], fore: [0.043, 0.028], can: [0.0255, 0.024], thigh: [0.098, 0.072], shin: [0.058, 0.027], met: [0.0245, 0.023], joint: 0.027 })
-    p(B.tail1, [0, 0.675, 0.45], [0, 0.56, 0.61], 0.034, 0.05, 1, 0.035)
-    p(B.tail2, [0, 0.56, 0.61], [0, 0.4, 0.665], 0.05, 0.03, 1, 0.03)
-    p(B.tail2, [0, 0.4, 0.665], [0, 0.33, 0.68], 0.03, 0.01, 1, 0.02)
+    limb({ joint: 0.027 })
   } else {
-    p(B.pelvis, [0, 0.19, 0.115], [0, 0.195, 0.075], 0.048, 0.053, 0.92, 0.028)
-    p(B.loin, [0, 0.205, 0.075], [0, 0.2, 0.01], 0.054, 0.052, 0.85, 0.03)
-    p(B.thorax, [0, 0.2, 0.01], [0, 0.185, -0.07], 0.051, 0.045, 0.82, 0.03)
-    p(B.chest, [0, 0.195, -0.07], [0, 0.2, -0.115], 0.046, 0.041, 0.82, 0.025)
-    both(B.femL, B.femR, [0.032, 0.185, 0.1], [0.045, 0.14, 0.07], 0.05, 0.038, 0.68, 0.014)
-    both(B.scapL, B.scapR, [0.018, 0.215, -0.07], [0.03, 0.165, -0.1], 0.02, 0.021, 0.7, 0.018)
-    p(B.neck1, [0, 0.21, -0.1], [0, 0.265, -0.15], 0.038, 0.032, 0.88, 0.02)
     p(B.head, [0, 0.302, -0.178], [0, 0.297, -0.2], 0.0285, 0.0265, 0.86, 0.014)
     p(B.head, [0, 0.294, -0.2], [0, 0.274, -0.24], 0.0235, 0.0165, 0.86, 0.012)
     p(B.head, [0, 0.273, -0.24], [0, 0.27, -0.247], 0.016, 0.014, 0.95, 0.008)
     p(B.jaw, [0, 0.276, -0.195], [0, 0.261, -0.236], 0.018, 0.011, 0.85, 0.01)
     both(B.head, B.head, [0.0195, 0.307, -0.206], [0.0195, 0.306, -0.209], 0.0098, 0.0092, 0.7, 0.006)
     both(B.head, B.head, [0.0262, 0.306, -0.208], [0.0262, 0.306, -0.208], 0.0056, 0.0056, 1, 0.003, true)
-    limb({ arm: [0.0165, 0.0145], fore: [0.0118, 0.0078], can: [0.0078, 0.0074], thigh: [0.042, 0.031], shin: [0.022, 0.0105], met: [0.0112, 0.0108], joint: 0.0105 })
+    limb({ joint: 0.0105 })
     p(B.tail1, [0, 0.215, 0.165], [0, 0.23, 0.205], 0.015, 0.021, 1, 0.012)
   }
   return o
@@ -217,8 +142,12 @@ export const buildFlesh = (sid: number, male: boolean, h: number): Flesh => {
   const thin = (p: Prim, r: number) => (p.bone < BONE.scapL || p.cut ? r : Math.max(r, (h * 0.78) / Math.min(1, p.sx)))
   const P = prims(s, male).map((p) => ({ ...p, ra: thin(p, p.ra), rb: thin(p, p.rb) }))
   const ear = earSdf(s)
-  const solid = P.filter((p) => !p.cut), cuts = P.filter((p) => p.cut)
-  const one = (p: Prim, x: number, y: number, z: number) => {
+  const fat = (b: number, r: number) => (b < BONE.scapL ? r : Math.max(r, h * 0.62))
+  const skin = slabs(s, male, 3).map((q) => ({ ...q, fa: fat(q.bone, q.fa), fb: fat(q.bone, q.fb), ba: fat(q.bone, q.ba), bb: fat(q.bone, q.bb), wa: fat(q.bone, q.wa), wb: fat(q.bone, q.wb) }))
+  const rel = relief(s)
+  const solid: (Prim | Slab)[] = [...skin, ...P.filter((p) => !p.cut)], cuts = P.filter((p) => p.cut)
+  const one = (p: Prim | Slab, x: number, y: number, z: number) => {
+    if ('u' in p) return slabDist(p, x, y, z)
     const cx = (p.a[0] + p.b[0]) / 2
     const sx = p.sx
     const px = (x - cx) / sx + cx - p.a[0], py = y - p.a[1], pz = z - p.a[2]
@@ -230,22 +159,39 @@ export const buildFlesh = (sid: number, male: boolean, h: number): Flesh => {
   }
   const n3 = new Noise(sid * 31 + 7)
   const boxes = solid.map((p) => {
-    const r = Math.max(p.ra, p.rb) * Math.max(1, p.sx) + p.k
+    const r = ('u' in p ? Math.max(p.fa, p.fb, p.ba, p.bb, p.wa, p.wb) + p.s * 2.4 : Math.max(p.ra, p.rb) * Math.max(1, p.sx)) + p.k
     return [Math.min(p.a[0], p.b[0]) - r, Math.max(p.a[0], p.b[0]) + r, Math.min(p.a[1], p.b[1]) - r, Math.max(p.a[1], p.b[1]) + r, Math.min(p.a[2], p.b[2]) - r, Math.max(p.a[2], p.b[2]) + r] as const
   })
+  const g0 = sid === 1 ? 1.85 : sid === 4 ? 0.26 : 1
   const ek = 0.012 * (sid === 4 ? 0.3 : sid === 1 ? 2 : 1)
+  const run: Slab[] = []
   const sdf = (x: number, y: number, z: number, list?: number[]) => {
-    let d = 1
+    let d = 1, tube = 0, n = 0
+    const join = (e: number, k: number) => {
+      const q = Math.max(k - Math.abs(d - e), 0) / k
+      d = Math.min(d, e) - q * q * k * 0.25
+    }
+    const flush = () => {
+      if (n) join(tubeDist(run, n, x, y, z), run[0]!.k)
+      n = 0
+    }
     const f = (i: number) => {
       const p = solid[i]!
       const b = boxes[i]!
       if (x < b[0] || x > b[1] || y < b[2] || y > b[3] || z < b[4] || z > b[5]) return
-      const e = one(p, x, y, z)
-      const q = Math.max(p.k - Math.abs(d - e), 0) / p.k
-      d = Math.min(d, e) - q * q * p.k * 0.25
+      if (!('u' in p)) {
+        flush()
+        join(one(p, x, y, z), p.k)
+        return
+      }
+      if (p.tube !== tube) flush()
+      tube = p.tube
+      run[n++] = p
     }
     if (list) for (const i of list) f(i)
     else for (let i = 0; i < solid.length; i++) f(i)
+    flush()
+    if (Math.abs(d) < 0.05 * g0) d -= rel(y, z) * smooth(0.012 * g0, 0.05 * g0, Math.abs(x))
     const er = ear(x, y, z)
     if (er < 0.5) {
       const q = Math.max(ek - Math.abs(d - er), 0) / ek
@@ -311,7 +257,7 @@ export const buildFlesh = (sid: number, male: boolean, h: number): Flesh => {
     const use = (x: number, y: number, z: number) => {
       const Y = bb[2] + y * c, Z = bb[4] + z * c
       const r = inHead(Y, Z) ? 1 : Y < footY ? 2 : 0
-      return r === region
+      return r === region || (region === 0 && r > 0 && (inHead(Y - 1.6 * c, Z + 1.2 * c) === false || Y > footY - 2 * c) && !(r === 1 && inHead(Y - 1.6 * c, Z + 1.2 * c)))
     }
     for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
       const a = g[at(x, y, z)]! < 0
@@ -360,12 +306,18 @@ export const buildFlesh = (sid: number, male: boolean, h: number): Flesh => {
     const o = remap[i]!
     if (o < 0) continue
     let x = pos[i * 3]!, y = pos[i * 3 + 1]!, z = pos[i * 3 + 2]!
+    const near: number[] = []
+    const pad = 0.062 * u
+    for (let q = 0; q < boxes.length; q++) {
+      const b = boxes[q]!
+      if (x > b[0] - pad && x < b[1] + pad && y > b[2] - pad && y < b[3] + pad && z > b[4] - pad && z < b[5] + pad) near.push(q)
+    }
     let gx = 0, gy = 0, gz = 0
     for (let it = 0; it < 3; it++) {
-      const d = sdf(x, y, z)
-      gx = sdf(x + e, y, z) - sdf(x - e, y, z)
-      gy = sdf(x, y + e, z) - sdf(x, y - e, z)
-      gz = sdf(x, y, z + e) - sdf(x, y, z - e)
+      const d = sdf(x, y, z, near)
+      gx = sdf(x + e, y, z, near) - sdf(x - e, y, z, near)
+      gy = sdf(x, y + e, z, near) - sdf(x, y - e, z, near)
+      gz = sdf(x, y, z + e, near) - sdf(x, y, z - e, near)
       const l = Math.hypot(gx, gy, gz) || 1
       gx /= l
       gy /= l
@@ -380,7 +332,10 @@ export const buildFlesh = (sid: number, male: boolean, h: number): Flesh => {
     out.position.set([x, y, z], o * 3)
     out.normal.set([gx, gy, gz], o * 3)
     dist.fill(9)
-    for (const p of solid) dist[p.bone] = Math.min(dist[p.bone]!, one(p, x, y, z))
+    for (const q of near) {
+      const p = solid[q]!
+      dist[p.bone] = Math.min(dist[p.bone]!, one(p, x, y, z))
+    }
     const er = ear(x, y, z)
     if (er < 0.06 * u) dist[x > 0 ? 8 : 9] = er * 0.6 - 0.004 * u
     let best = 0
@@ -396,8 +351,24 @@ export const buildFlesh = (sid: number, male: boolean, h: number): Flesh => {
       out.skinWeight[o * 4 + q] = (ws[q]?.[0] ?? 0) / sum
     }
     const r1 = 0.022 * u, r2 = 0.06 * u
-    const crease = clamp((sdf(x + gx * r1, y + gy * r1, z + gz * r1) / r1) * 0.5 + (sdf(x + gx * r2, y + gy * r2, z + gz * r2) / r2) * 0.5)
-    const c = coat(s, male, [x, y, z], [gx, gy, gz], best, er, n3, u)
+    const crease = clamp((sdf(x + gx * r1, y + gy * r1, z + gz * r1, near) / r1) * 0.5 + (sdf(x + gx * r2, y + gy * r2, z + gz * r2, near) / r2) * 0.5)
+    let lw = 0, hw = 0
+    for (let q = 0; q < 4; q++) {
+      const b = out.skinIndex[o * 4 + q]!, w = out.skinWeight[o * 4 + q]!
+      if (b >= 14 && ![17, 18, 22, 26].includes(b)) lw += w
+      else if (b >= 6 && b <= 9) hw += w
+    }
+    const paint = (b: number, leg: boolean, head: boolean) => coat(s, male, [x, y, z], [gx, gy, gz], b, leg, head, er, n3, u)
+    const c = paint(best, false, false)
+    const over = (q: readonly number[], w: number) => {
+      for (let i = 0; i < 3; i++) c[i] = lerp(c[i]!, q[i]!, w)
+    }
+    if (lw > 0.01) over(paint(best, true, false), lw)
+    if (hw > 0.01) {
+      const q = paint(best >= 6 && best <= 9 ? best : 6, false, true)
+      over(q, hw)
+      c[3] = q[3]
+    }
     const sh = lerp(0.34, 1, smooth(0.45, 0.97, crease))
     out.color.set([c[0] * sh, c[1] * sh, c[2] * sh, c[3]], o * 4)
     const onLeg = best >= 13
@@ -428,14 +399,14 @@ const EDGES: [number, number][] = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3
 
 const furLen = (s: Species, male: boolean, b: number, _x: number, y: number, z: number, ny: number) => {
   const leg = b >= 14 && b !== 17 && b !== 18 && b !== 22 && b !== 26
-  if (s.id === 0) return leg ? 0.006 : b === 6 || b === 7 ? 0.006 : b >= 10 && b <= 11 ? 0.045 : b === 4 || b === 5 ? (male ? 0.022 : 0.015) : 0.014
-  if (s.id === 1) return leg ? 0.012 : b === 6 || b === 7 ? (y < 1.68 && z > -1.3 ? 0.05 : 0.012) : ny > 0.4 && z < 0 ? 0.075 : 0.034
+  if (s.id === 0) return leg ? 0.006 : b === 6 || b === 7 ? 0.006 : b >= 10 && b <= 11 ? 0.045 : b === 4 || b === 5 ? (male ? 0.017 : 0.011) : 0.01
+  if (s.id === 1) return leg ? 0.012 : b === 6 || b === 7 ? (y < 1.68 && z > -1.3 ? 0.05 : 0.012) : ny > 0.4 && z < 0 ? 0.055 : 0.025
   if (s.id === 2) return leg ? 0.012 : b === 6 || b === 7 ? 0.02 : ny > 0.35 && z < 0.2 ? 0.085 : 0.042
   if (s.id === 3) return leg ? 0.013 : b === 6 || b === 7 ? (z > -0.665 && y < 0.83 ? 0.04 : 0.011) : b >= 10 && b <= 11 ? 0.055 : b >= 3 && b <= 5 ? 0.058 : z < -0.1 && ny > 0.2 ? 0.045 : 0.028
   return leg ? 0.006 : b === 6 ? 0.007 : b === 10 ? 0.018 : 0.013
 }
 
-const coat = (s: Species, male: boolean, p: V, n: V, b: number, ear: number, nz: Noise, u: number): [number, number, number, number] => {
+const coat = (s: Species, male: boolean, p: V, n: V, b: number, leg: boolean, head: boolean, ear: number, nz: Noise, u: number): [number, number, number, number] => {
   const [x, y, z] = p
   const j = s.j
   const c: V = [0, 0, 0]
@@ -454,20 +425,18 @@ const coat = (s: Species, male: boolean, p: V, n: V, b: number, ear: number, nz:
   const ed = Math.hypot(Math.abs(x) - eye[0], y - eye[1], z - eye[2]) / u
   const mz = Math.hypot(x, y - j.muzzle[1], z - j.muzzle[2]) / u
   let kind = 0
-  const head = b === 6 || b === 7 || b === 8 || b === 9
   const under = -n[1]
-  const leg = b >= 14 && ![17, 18, 22, 26].includes(b)
   if (s.id === 0) {
-    set(L(134, 106, 78))
-    mix(L(108, 82, 58), smooth(0.45, 0.95, n[1]) * 0.75)
-    mix(L(152, 124, 94), smooth(-0.1, -0.5, n[1]) * 0.6)
+    set(L(128, 107, 84))
+    mix(L(100, 80, 61), smooth(0.45, 0.95, n[1]) * 0.75)
+    mix(L(148, 126, 101), smooth(-0.1, -0.5, n[1]) * 0.6)
     if (!head) {
       const belly = smooth(0.25, 0.75, under) * smooth(0.68, 0.58, y) * smooth(-0.38, -0.2, z)
       mix(L(228, 222, 210), belly)
       mix(L(228, 220, 206), smooth(0.1, 0.7, n[2]) * smooth(0.45, 0.62, z) * smooth(0.88, 0.8, y) * smooth(0.52, 0.66, y) * (Math.abs(x) < 0.09 ? 1 : 0.3))
-      mix(L(226, 220, 208), b === 5 || b === 4 ? smooth(1.0, 1.06, y - (z + 0.6) * -0.2) * smooth(-0.2, -0.75, n[2] + n[1] * 0.8) : 0)
+      mix(L(226, 220, 208), smooth(1.0, 1.06, y - (z + 0.6) * -0.2) * smooth(-0.2, -0.75, n[2] + n[1] * 0.8))
       if (leg) {
-        mix(L(148, 114, 80), 0.6)
+        mix(L(140, 114, 86), 0.6)
         mix(L(214, 200, 178), smooth(-0.3, -0.9, n[0] * Math.sign(x)) * smooth(0.42, 0.6, y) * 0.8)
         mix(L(104, 78, 56), smooth(0.13, 0.03, y) * 0.4)
       }
@@ -510,7 +479,7 @@ const coat = (s: Species, male: boolean, p: V, n: V, b: number, ear: number, nz:
       mix(L(36, 30, 27), smooth(0.04, 0.012, ed) * 0.8)
     }
     if (z < -1.0 - 0.02 && y > 0.39) {
-      mix(L(92, 72, 66), 0.9)
+      mix(L(60, 47, 44), 0.9)
       kind = 1
     }
   } else if (s.id === 3) {
@@ -534,12 +503,12 @@ const coat = (s: Species, male: boolean, p: V, n: V, b: number, ear: number, nz:
       kind = 1
     }
   } else {
-    set(L(138, 114, 86))
+    set(L(130, 111, 88))
     mix(L(82, 66, 50), smooth(0.2, 0.9, n[1]) * 0.6 * smooth(-0.3, 0.2, m + 0.1))
     mix(L(230, 224, 212), smooth(0.35, 0.8, under))
     if (leg) mix(L(168, 136, 100), 0.7)
     if (b === 10) mix(L(236, 232, 224), smooth(0.1, -0.4, n[1]))
-    if (head) mix(L(208, 194, 170), smooth(0.022, 0.03, ed) * smooth(0.05, 0.034, ed) * 0.6)
+    if (head) mix(L(186, 168, 142), smooth(0.022, 0.03, ed) * smooth(0.05, 0.034, ed) * 0.3)
     if (b >= 8 && b <= 9 && y > 0.42) mix(L(32, 27, 24), 0.9)
     if (z < -0.252 && y > 0.262) {
       mix(L(92, 62, 54), 0.7)

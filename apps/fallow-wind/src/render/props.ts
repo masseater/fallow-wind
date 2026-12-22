@@ -5,10 +5,10 @@ import type { Cards } from './foliage.ts'
 import { LeafMaterial, cardStrip, dither, sway, toView } from './foliage.ts'
 import { MeshBuilder, norm, rotAxis, type V3 } from './geom.ts'
 import { U, type WorldTextures } from './shared.ts'
-import { hashN, rockDetail, vnoise } from './terrain.ts'
+import { fracture, hashN, rockDetail, vnoise } from './terrain.ts'
 import { T, type N } from './tsl.ts'
 
-const { Fn, vec2, vec3, vec4, attribute, positionWorld, mix, smoothstep, texture, positionPrevious, normalize, uv, sin, cos, varying } = T
+const { Fn, float, vec2, vec3, vec4, attribute, positionWorld, mix, smoothstep, texture, positionPrevious, normalize, uv, sin, cos, varying } = T
 
 interface Def {
   name: string
@@ -35,9 +35,9 @@ const fernGeo = (r: Rng) => {
 const bushGeo = (r: Rng, h: number, n: number) => {
   const m = new MeshBuilder()
   for (let k = 0; k < n; k++) {
-    const a = (k / n) * 6.28 + r.range(-0.4, 0.4), el = r.range(0.7, 1.45), o = r.range(0, 0.22) * h
+    const a = (k / n) * 6.28 + r.range(-0.4, 0.4), el = k % 3 ? r.range(0.8, 1.45) : r.range(0.3, 0.6), o = r.range(0, 0.22) * h
     const d: V3 = [Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)]
-    cardStrip(m, [Math.cos(a) * o, -0.03, Math.sin(a) * o], d, norm(rotAxis([0, 1, 0], d, r.range(-1, 1))), h * r.range(0.8, 1.1), h, 0.25, 2, 1.1, r.next(), [0, -0.2 * h, 0], 0.1, r.range(0.75, 1))
+    cardStrip(m, [Math.cos(a) * o, (k % 3 ? -0.2 : -0.06) * h, Math.sin(a) * o], d, norm(rotAxis([0, 1, 0], d, r.range(-1, 1))), h * r.range(0.8, 1.1), h, 0.25, 2, 1.1, r.next(), [0, -0.2 * h, 0], 0.1, r.range(0.75, 1))
   }
   return m
 }
@@ -69,24 +69,35 @@ const rockGeo = (r: Rng, seed: number, flat: number, slab = 0, det = 9) => {
 }
 const logGeo = (r: Rng) => {
   const m = new MeshBuilder()
-  const path: V3[] = [], rad: number[] = []
-  for (let k = 0; k <= 10; k++) {
-    const t = k / 10
-    path.push([(t - 0.5) * 5.4, 0.12 + 0.03 * Math.sin(t * 6), 0.16 * Math.sin(t * 2.6)])
-    rad.push(0.18 * (1 - 0.45 * t) * (k === 0 ? 0.96 : 1))
+  const K = 30, S = 22, L = 5.6
+  const nz = new Noise(77)
+  const ax = (t: number): V3 => [(t - 0.5) * L, 0.075 + 0.035 * Math.sin(t * 5), 0.15 * Math.sin(t * 2.7) + 0.03 * Math.sin(t * 9)]
+  const rad = (t: number, q: number) => {
+    const flare = 0.5 * Math.exp(-t * 26) * (0.55 + 0.45 * Math.cos(q * 4 + 1))
+    return 0.19 * (1 - 0.5 * t) * (1 + flare + 0.12 * nz.fbm(Math.cos(q) * 1.3 + t * 3, Math.sin(q) * 1.3 + t * 5, 2) + 0.05 * nz.get(Math.cos(q) * 4 + 9, Math.sin(q) * 4 + t * 34))
   }
-  m.tube(path, rad, 12, (t) => [t, 0, 0], undefined, 0.5, 2)
-  for (let k = 0; k < 7; k++) {
-    const t = r.range(0.25, 0.95), a = r.range(0.2, 2.9), x = (t - 0.5) * 5.4
-    const d: V3 = [0.35, Math.sin(a), Math.cos(a)]
-    const L = r.range(0.12, 0.6)
-    m.tube([[x, 0.12, 0], [x + d[0] * L, 0.12 + d[1] * L, d[2] * L]], [0.022, 0.008], 5, () => [1, 0, 0], undefined, 0.5, 1)
+  const base = m.count
+  for (let k = 0; k <= K; k++) for (let i = 0; i <= S; i++) {
+    const q = ((i % S) / S) * 6.2832, t = k / K
+    const o = ax(t), c = Math.cos(q), n = Math.sin(q)
+    const R = rad(t, q)
+    const jag = k === K ? 0.28 * hash2(i % S, 3, 9) - 0.1 : 0
+    m.v([o[0] + jag, o[1] + c * R, o[2] + n * R], [0, c, n], [t, 0, 0], i / S, t * L)
+    if (k && i) m.quad(base + (k - 1) * (S + 1) + i - 1, base + (k - 1) * (S + 1) + i, base + k * (S + 1) + i, base + k * (S + 1) + i - 1)
   }
-  const c = m.v([-2.72, 0.12, 0], [-1, 0, 0], [0.5, 1, 0])
-  for (let k = 0; k <= 12; k++) {
-    const q = (k / 12) * 6.28
-    m.v([-2.7, 0.12 + 0.172 * Math.cos(q), 0.172 * Math.sin(q)], [-1, 0, 0], [0.5, 1, 1])
-    if (k) m.tri(c, c + k, c + k + 1)
+  for (const [t, d] of [[0, -1], [1, 1]] as const) {
+    const o = ax(t), c = m.v([o[0] - d * 0.03, o[1], o[2]], [d, 0, 0], [0.5, 1, 0])
+    for (let i = 0; i <= S; i++) {
+      const q = ((i % S) / S) * 6.2832, R = rad(t, q)
+      const e = m.v([o[0] + (d > 0 ? 0.28 * hash2(i % S, 3, 9) - 0.1 : 0), o[1] + Math.cos(q) * R, o[2] + Math.sin(q) * R], [d, 0, 0], [0.5, 1, 1])
+      if (i) d > 0 ? m.tri(c, e - 1, e) : m.tri(c, e, e - 1)
+    }
+  }
+  for (let k = 0; k < 11; k++) {
+    const t = r.range(0.22, 0.97), q = r.range(-1.7, 1.7), o = ax(t), R = rad(t, q) * 0.8
+    const c = Math.cos(q), n = Math.sin(q), len = r.range(0.06, 1) ** 2 * 0.85 + 0.05, w = r.range(0.012, 0.024)
+    const at = (u: number, s: number): V3 => [o[0] + u * len * 0.45, o[1] + c * (R + u * len) + s * len * 0.12, o[2] + n * (R + u * len)]
+    m.tube([at(0, 0), at(0.35, 0.1), at(0.7, -0.3), at(1, 0.2)], [w * 1.5, w, w * 0.8, w * 0.5], 7, () => [1, 0, 0], undefined, 1, 0.2)
   }
   return m
 }
@@ -223,31 +234,48 @@ export class Props {
       const id = hashN(attribute('iPos', 'vec4').xz)
       if (d.mat === 'log') {
         const u = uv(), vc = attribute('color', 'vec3')
-        const a = vnoise(vec2(u.x.mul(16), u.y.mul(5))), b = vnoise(vec2(u.x.mul(46), u.y.mul(16)))
-        const bark = mix(vec3(0.035, 0.026, 0.02), vec3(0.15, 0.118, 0.09), a.mul(0.6).add(b.mul(0.4)))
-        const ring = mix(vec3(0.26, 0.17, 0.09), vec3(0.14, 0.09, 0.05), sin(vc.z.mul(70)).mul(0.5).add(0.5))
+        const at = d.name === 'log' ? vec2(u.x.mul(22), u.y.mul(5.5)) : vec2(u.x.mul(9), u.y.mul(11))
+        const skin = (at: N) => {
+          const warp = vnoise(at.mul(0.7)).sub(0.5).mul(1.4)
+          const q = at.add(vec2(warp, warp.mul(0.6)))
+          const row = q.y.floor()
+          const pl = vec2(q.x.add(hashN(vec2(row, 3)).mul(5)).fract(), q.y.fract()).sub(0.5).abs()
+          const plate = smoothstep(0.5, 0.36, pl.x.max(pl.y.mul(0.94)))
+          return { h: plate.mul(0.55).add(vnoise(at.mul(vec2(3, 1.3))).mul(0.3)).add(vnoise(at.mul(vec2(9, 5))).mul(0.25)), id: hashN(vec2(q.x.floor(), row)) }
+        }
+        const sk = skin(at), h = sk.h.toVar()
+        const bark = mix(vec3(0.022, 0.017, 0.013), vec3(0.115, 0.088, 0.067), h.mul(0.75).add(sk.id.mul(0.18)))
+        const ring = mix(vec3(0.24, 0.155, 0.08), vec3(0.11, 0.07, 0.04), sin(vc.z.mul(70)).mul(0.5).add(0.5)).mul(vnoise(p.zy.mul(90)).mul(0.6).add(0.6))
         const c = T.select(vc.y.greaterThan(0.5), ring, bark)
-        const mo = smoothstep(0.42, 0.62, nn.y.mul(0.45).add(vnoise(p.xz.mul(4)).mul(0.45)).add(id.mul(0.15)))
-        const mc = mix(vec3(0.03, 0.045, 0.01), vec3(0.12, 0.145, 0.03), vnoise(p.xz.mul(60)))
-        pN.assign(normalize(nn.add(vec3(a.sub(0.5), 0, b.sub(0.5)).mul(0.6))))
+        const patch = vnoise(p.xz.mul(2.3)).mul(0.42).add(vnoise(p.xz.mul(7.1)).mul(0.33)).add(vnoise(p.xz.mul(29)).mul(0.25))
+        const fuzz = vnoise(p.xz.mul(150)).mul(0.5).add(vnoise(p.xz.add(p.y).mul(70)).mul(0.5))
+        const mo = smoothstep(0.7, 0.8, nn.y.mul(0.34).add(patch).add(id.mul(0.12)).sub(h.mul(0.12))).mul(d.name === 'twigs' ? 0 : 1).toVar()
+        const mc = mix(vec3(0.016, 0.024, 0.006), vec3(0.085, 0.1, 0.022), fuzz.mul(0.75).add(patch.mul(0.35)))
+        const lump = mo.mul(0.018).add(fuzz.mul(mo).mul(0.006)).mul(d.name === 'twigs' ? 0.1 : 1)
+        const dx = p.dFdx(), dy = p.dFdy(), r1 = dy.cross(nn), r2 = nn.cross(dx), det = dx.dot(r1)
+        const kb = mo.oneMinus().mul(d.name === 'twigs' ? 0.0011 : 0.013)
+        const gx = skin(at.add(at.dFdx())).h.sub(h).mul(kb).add(lump.dFdx()), gy = skin(at.add(at.dFdy())).h.sub(h).mul(kb).add(lump.dFdy())
+        pN.assign(normalize(det.abs().mul(nn).sub(r1.mul(gx).add(r2.mul(gy)).mul(det.sign()))))
         pR.assign(0.93)
         pA.assign(smoothstep(-0.9, 0.3, nn.y).mul(0.8).add(0.2))
         return vec4(mix(c, mc, mo).mul(U.wet.mul(-0.4).add(1)), 1)
       }
-      const s = 0.55
+      const s = 0.55, big = d.name === 'crag' || d.name === 'boulder'
+      const far = T.cameraPosition.sub(p).length().div(U.lod)
       const tx = A.sample(p.zy.mul(s)).depth(4), ty = A.sample(p.xz.mul(s)).depth(4), tz = A.sample(p.xy.mul(s)).depth(4)
       const c = tx.mul(w.x).add(ty.mul(w.y)).add(tz.mul(w.z)).toVar()
       const nx = B.sample(p.zy.mul(s)).depth(4).xy.mul(2).sub(1), ny = B.sample(p.xz.mul(s)).depth(4).xy.mul(2).sub(1), nz = B.sample(p.xy.mul(s)).depth(4).xy.mul(2).sub(1)
       const N2 = normalize(nn.add(vec3(0, nx.y, nx.x).mul(w.x)).add(vec3(ny.x, 0, ny.y).mul(w.y)).add(vec3(nz.x, nz.y, 0).mul(w.z)))
       const mo = smoothstep(0.45, 0.72, nn.y.mul(0.4).add(vnoise(p.xz.mul(3.1)).mul(0.4)).add(this.tex.splatAt(p.xz, 0).r.mul(0.32)).sub(id.mul(0.1)))
       const mt = A.sample(p.xz.div(1.4)).depth(2).rgb
-      const rd = rockDetail(p, T.cameraPosition.sub(p).length().mul(mix(1, 3, smoothstep(0.5, 0.15, attribute('iPos', 'vec4').w)))).toVar()
+      const rd = rockDetail(p, far.mul(mix(1, 3, smoothstep(0.5, 0.15, attribute('iPos', 'vec4').w)))).toVar()
+      const fr = big ? fracture(p, far, float(1.5)).toVar() : vec4(0, 0, 0, 1)
       const cw = d.name === 'crag' || d.name === 'boulder' ? 1 : 0.6
-      pN.assign(normalize(N2.sub(rd.xyz.mul(cw))))
+      pN.assign(normalize(N2.sub(rd.xyz.mul(cw)).sub(fr.xyz.mul(0.75))))
       pR.assign(mix(0.88, 0.5, U.wet.mul(0.8)))
       const gd = p.y.sub(this.tex.groundH(attribute('iPos', 'vec4').xz))
       pA.assign(smoothstep(-0.25, 0.35, gd).mul(0.7).add(0.3).mul(this.tex.canopyAO(vec3(p.x, 0, p.z), 0)))
-      return vec4(mix(c.rgb.mul(id.mul(0.3).add(0.58)).mul(rd.w), mt, mo).mul(U.wet.mul(-0.4).add(1)), 1)
+      return vec4(mix(c.rgb.mul(id.mul(0.3).add(0.58)).mul(rd.w).mul(fr.w), mt, mo).mul(U.wet.mul(-0.4).add(1)), 1)
     })()
     m.normalNode = toView(pN)
     m.roughnessNode = pR

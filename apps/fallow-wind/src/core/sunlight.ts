@@ -175,7 +175,7 @@ export class Atmosphere {
     const lumSun = (this.sunRaw[0] + this.sunRaw[1] + this.sunRaw[2]) / 3
     const grey = lumSun * Math.max(0.02, this.sun.y) * 0.105
     for (let q = 0; q < 3; q++) {
-      const clear = (a[q]! / wa) * Math.PI
+      const clear = (a[q]! / wa) * Math.PI * 1.12 + this.lightColor[q]! * Math.max(0.05, this.light.y) * 0.05
       const lumA = (0.3 * a[0] + 0.59 * a[1] + 0.11 * a[2]) / wa * Math.PI
       this.ambient[q] = lerp(clear, (lumA * 0.62 + grey * 1.5) * [0.94, 1, 1.08][q]!, oc)
       this.horizon[q] = lerp(hz[q]!, this.ambient[q]! / Math.PI * 1.05, oc)

@@ -492,6 +492,7 @@ export const generateWorld = (seed: number, progress: (t: number, what: string) 
       let p = f * f * 0.4 * (0.75 + 0.9 * clump) + f * 0.03
       const lone = (1 - f) * (1 - rockA[gi]!) * (1 - wt)
       p += lone * 0.0035 * (h[gi]! < 190 ? 1 : 0.2)
+      p += rockA[gi]! * (1 - f) * smooth(235, 150, h[gi]!) * smooth(1.1, 0.5, slope[gi]!) * smooth(-0.02, 0.2, n3.fbm(X / 70 + 11, Z / 70, 2) + clump * 0.5) * 0.085
       const wil = smooth(24, 5, near) * smooth(2, 5, near) * 0.07 + wt * 0.012
       let kind = -1
       const r1 = hash2(x, y, seed + 3), r2 = hash2(x, y, seed + 4)

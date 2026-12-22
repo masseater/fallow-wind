@@ -8,7 +8,7 @@ import { toView } from './foliage.ts'
 import { U, type WorldTextures } from './shared.ts'
 import { T, type N } from './tsl.ts'
 
-const { Fn, float, vec3, vec4, ivec2, attribute, positionWorld, mix, smoothstep, max, floor, fract, positionPrevious, normalize, dot, normalView, positionViewDirection, varying, textureLoad, texture } = T
+const { Fn, float, vec3, vec4, ivec2, attribute, positionWorld, mix, smoothstep, max, floor, fract, sin, cos, positionPrevious, normalize, dot, normalView, positionViewDirection, varying, textureLoad, texture } = T
 
 export interface Seen {
   id: number
@@ -33,14 +33,14 @@ class FurLight extends THREE.LightingModel {
     const fur = this.kind.lessThan(0.5)
     const nl = dot(normalView, lightDirection)
     const wrap = nl.add(0.22).div(1.22).max(0)
-    const d = T.select(fur, wrap.mul(wrap.mul(0.35).add(0.65)), nl.max(0))
+    const d = T.select(fur, wrap.mul(wrap.mul(0.6).add(0.4)), nl.max(0))
     const back = dot(positionViewDirection, lightDirection.negate()).max(0)
     const rim = float(1).sub(dot(normalView, positionViewDirection).max(0)).pow(3).mul(back.pow(2).mul(1.6).add(0.12)).mul(smoothstep(-0.35, 0.3, nl)).mul(T.select(fur, 0.55, 0))
     reflectedLight.directDiffuse.addAssign(T.diffuseColor.rgb.mul(lightColor).mul(d).mul(1 / Math.PI))
     const h = normalize(lightDirection.add(positionViewDirection))
     const th = dot(this.comb, h)
     const st = float(1).sub(th.mul(th)).max(0).sqrt()
-    const furSpec = st.pow(mix(26, 60, U.wet)).mul(mix(0.0035, 0.016, U.wet)).mul(T.diffuseColor.rgb.mul(6).add(0.35)).mul(wrap)
+    const furSpec = st.pow(mix(18, 50, U.wet)).mul(mix(0.012, 0.03, U.wet)).mul(T.diffuseColor.rgb.mul(6).add(0.35)).mul(wrap)
     const nh = dot(normalView, h).max(0)
     const eye = nh.pow(900).mul(14).add(nh.pow(60).mul(0.08))
     const nose = nh.pow(38).mul(0.16)
@@ -54,7 +54,7 @@ class FurLight extends THREE.LightingModel {
     const up = smoothstep(-0.2, 0.7, dot(r, T.cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz))
     const fr = float(1).sub(dot(normalView, positionViewDirection).max(0)).pow(4)
     const gl = T.select(this.kind.greaterThan(1.5).and(this.kind.lessThan(2.5)), fr.mul(0.6).add(0.045), T.select(this.kind.lessThan(0.5), 0, 0.02))
-    context.reflectedLight.indirectDiffuse.addAssign(T.diffuseColor.rgb.mul(T.select(this.kind.lessThan(0.5), 1.55, 1)).mul(context.irradiance).mul(context.ambientOcclusion).mul(1 / Math.PI))
+    context.reflectedLight.indirectDiffuse.addAssign(T.diffuseColor.rgb.mul(T.select(this.kind.lessThan(0.5), 2.6, 1)).mul(context.irradiance).mul(context.ambientOcclusion).mul(1 / Math.PI))
     context.reflectedLight.indirectSpecular.addAssign(U.ambient.mul(1 / Math.PI).mul(up).mul(gl).mul(context.ambientOcclusion))
   }
 }
@@ -210,11 +210,16 @@ export class Herd {
       positionPrevious.assign(x(P, vec4(p, 1)))
       return x(M, vec4(p, 1))
     })()
-    const leg = smoothstep(0.75, 0.95, vH.y.abs())
-    const sc = float(cell)
-    const streak = mix(noise3(vR.mul(vec3(1, 0.85, 0.2)).mul(sc.mul(0.5))), noise3(vR.mul(vec3(1, 0.22, 1)).mul(sc.mul(0.5))), leg)
-    const clump = noise3(vR.mul(sc.mul(sid === 2 ? 0.11 : 0.15)))
     const dist = T.cameraPosition.sub(positionWorld).length().div(U.lod)
+    const mottle = noise3(vR.mul(float(cell).mul(0.13)))
+    const ang = floor(T.atan(vH.y, vH.z).mul(8 / Math.PI).add(mottle.sub(0.5).mul(0.7)).add(0.5)).mul(Math.PI / 8)
+    const lay = vec3(vR.x, vR.y.mul(cos(ang)).sub(vR.z.mul(sin(ang))), vR.z.mul(cos(ang)).add(vR.y.mul(sin(ang))))
+    const level = max(0, floor(T.log2(dist.div(sid === 4 ? 1.5 : 2.8)).add(mottle.mul(0.6)).add(0.4)))
+    const sc = float(cell).div(T.exp2(level.min(4)))
+    const wave = noise3(lay.mul(float(cell).mul(vec3(0.06, 0.06, 0.05)))).sub(0.5).mul(5 / cell)
+    const hair = lay.add(vec3(0, wave, 0))
+    const streak = noise3(hair.mul(sc.mul(vec3(0.6, 0.6, 0.06)))).mul(0.6).add(noise3(hair.mul(sc.mul(vec3(0.22, 0.22, 0.03)))).mul(0.4))
+    const clump = noise3(hair.mul(float(cell).mul(vec3(0.1, 0.1, 0.03))))
     const pAo = T.property('float', 'furAo')
     m.colorNode = Fn(() => {
       const isFur = kind.lessThan(0.5)
@@ -231,7 +236,7 @@ export class Herd {
       c.assign(mix(c, vec3(0.055, 0.004, 0.003), bl.mul(0.85)))
       if (shell) {
         const l = vI.x
-        c.mulAssign(l.mul(0.6).add(0.5))
+        c.mulAssign(l.mul(0.75).add(0.42))
         pAo.assign(l.mul(0.65).add(0.35))
       } else pAo.assign(T.select(isFur, mix(0.72, 1, smoothstep(5, 14, dist)), 1))
       c.mulAssign(T.select(isFur, U.wet.mul(-0.32).add(1), 1))
@@ -240,10 +245,10 @@ export class Herd {
     const nv = toView(vN)
     const e = T.vec2(streak.dFdx(), streak.dFdy())
     m.normalNode = normalize(nv.sub(vec3(e.x, e.y, 0).mul(T.select(kind.lessThan(0.5), 0.55, T.select(kind.greaterThan(2.5), 0.5, 0)).mul(smoothstep(25, 4, dist)))))
-    m.aoNode = pAo.mul(this.tex.canopyAO(positionWorld, 0).mul(0.8).add(0.2)).mul(smoothstep(-0.9, 0.5, normalize(vN).y).mul(0.35).add(0.65))
+    m.aoNode = pAo.mul(this.tex.canopyAO(positionWorld, 0).mul(0.8).add(0.2)).mul(smoothstep(-0.95, 0.95, normalize(vN).y).mul(0.9).add(0.34))
     if (shell) {
       m.maskNode = Fn(() => {
-        const q = vR.sub(vH.mul(vI.x.mul(vI.x).mul(vI.w).mul(0.4))).mul(sc).toVar()
+        const q = hair.mul(sc.mul(vec3(1, 1, 0.16))).toVar()
         const i = floor(q), o = fract(q).sub(0.5)
         const h = hash3(i).toVar()
         const j = vec3(fract(h.mul(17.13)), fract(h.mul(71.7)), fract(h.mul(131.9))).sub(0.5).mul(0.55)
@@ -317,7 +322,7 @@ export class Herd {
       if (d < 150) put(this.shadow[v]!, s, slot, 0, 1, 1)
       if (!this.fr.intersectsSphere(this.sph)) continue
       const L = e < 8 ? 0 : e < 38 ? 1 : 2
-      const f = clamp((15 - e) / 5)
+      const f = clamp((s.indiv.species % 4 === 0 ? 9.5 - e : 14 - e) / 4)
       put(this.body[v]![L]!, s, slot, 0, 1, 1 - f)
       if (f > 0 && furN < 4) {
         furN++

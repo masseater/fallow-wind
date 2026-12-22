@@ -94,9 +94,9 @@ export class Marks {
         const inn = smoothstep(0.003, -0.005, d)
         const rim = smoothstep(0.022, 0.006, d).mul(smoothstep(-0.002, 0.005, d))
         const scuff = smoothstep(0.034, 0.004, d.add(n2.mul(0.03)))
-        al.assign(max(inn.mul(0.95), max(rim.mul(0.8), scuff.mul(0.72))).mul(vis))
-        col.assign(mix(mix(vec3(0.058, 0.043, 0.028), vec3(0.115, 0.088, 0.058), rim), vec3(0.02, 0.0145, 0.0095), inn).mul(n.mul(0.5).add(1)))
-        h.assign(smoothstep(0.004, -0.009, d).mul(-1.7).add(rim.mul(0.55)).add(n.mul(0.18)))
+        al.assign(max(inn.mul(0.95), max(rim.mul(0.92), scuff.mul(0.8))).mul(smoothstep(0, 0.55, vis)))
+        col.assign(mix(mix(vec3(0.058, 0.043, 0.028), vec3(0.135, 0.102, 0.066), rim), vec3(0.012, 0.0085, 0.0055), inn).mul(n.mul(0.5).add(1)))
+        h.assign(smoothstep(0.004, -0.009, d).mul(-2.6).add(rim.mul(1.1)).add(n.mul(0.18)))
       }).ElseIf(kind.lessThan(1.5), () => {
         const d = float(1).toVar()
         for (let i = 0; i < 14; i++) {
@@ -130,9 +130,9 @@ export class Marks {
         }
         d.addAssign(n.mul(0.011).add(n2.mul(0.01)))
         al.assign(smoothstep(0.0015, -0.0015, d).mul(0.93))
-        col.assign(mix(vec3(0.028, 0.01, 0.006), vec3(0.1, 0.0045, 0.003), vis))
-        h.assign(smoothstep(0.001, -0.005, d).mul(0.35))
-        pR.assign(mix(0.8, 0.16, vis))
+        col.assign(mix(vec3(0.028, 0.01, 0.006), vec3(0.115, 0.004, 0.0025), vis))
+        h.assign(smoothstep(0.001, -0.007, d).mul(0.7))
+        pR.assign(mix(0.8, 0.07, vis))
       })
       pA.assign(al)
       const ux = vP.dFdx(), uy = vP.dFdy(), hx = h.dFdx(), hy = h.dFdy()

@@ -175,7 +175,7 @@ export class Water {
         const q = vp.add(vr.mul(t)).toVar()
         const c = cameraProjectionMatrix.mul(vec4(q, 1))
         const uvq = vec2(c.x.div(c.w).mul(0.5).add(0.5), c.y.div(c.w).mul(-0.5).add(0.5)).toVar()
-        If(q.z.greaterThan(-0.1).or(uvq.x.lessThan(0)).or(uvq.x.greaterThan(1)).or(uvq.y.lessThan(0)).or(uvq.y.greaterThan(1)), () => T.Break())
+        If(q.z.greaterThan(-0.1).or(uvq.x.lessThan(0)).or(uvq.x.greaterThan(1)).or(uvq.y.lessThan(0)).or(uvq.y.greaterThan(1)), () => { T.Break() })
         const sd = lin(depthT.sample(uvq).r)
         const df = q.z.negate().sub(sd)
         If(df.greaterThan(0).and(df.lessThan(st.mul(2.2).add(0.6))), () => {

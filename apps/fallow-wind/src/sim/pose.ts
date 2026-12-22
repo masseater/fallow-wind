@@ -192,7 +192,7 @@ export class Rig {
     this.y = this.ground.h(this.x, this.z)
     const v = this.speed
     const tr2 = smooth(g.walk * 1.25, g.walk * 1.25 + (g.trot - g.walk) * 0.35, v)
-    const ga = smooth(g.trot * 1.2, g.trot * 1.2 + (g.run - g.trot) * 0.16, v)
+    const ga = s.id === 1 ? 0 : smooth(g.trot * 1.2, g.trot * 1.2 + (g.run - g.trot) * 0.16, v)
     const w = this.gaitW
     const bound = s.runStyle === 'bound'
     const target = bound ? [v > 0.02 ? 0 : 1, 0, v > 0.02 ? 1 : 0] : [(1 - tr2) * (1 - ga), tr2 * (1 - ga), ga]
@@ -203,7 +203,7 @@ export class Rig {
     const slow = bound && v < g.trot
     const G = bound ? (slow ? [0, 0.46, 0.04, 0.5] : [0, 0.42, 0.05, 0.5]) : [0, 0.5, 0.13, 0.64]
     const Wk = [0, 0.25, 0.5, 0.75], Tr = [0, 0.5, 0.5, 0]
-    const duty = clamp(w[0]! * 0.64 + w[1]! * 0.46 + w[2]! * (bound ? (slow ? 0.5 : 0.24) : 0.3 + 0.08 * (1 - clamp((v - g.trot) / (g.run - g.trot)))), 0.2, 0.8)
+    const duty = clamp(w[0]! * 0.64 + w[1]! * lerp(0.47, 0.36, clamp((v - g.trot) / (g.run - g.trot))) + w[2]! * (bound ? (slow ? 0.5 : 0.24) : 0.3 + 0.08 * (1 - clamp((v - g.trot) / (g.run - g.trot)))), 0.2, 0.8)
     this.turnRate = damp(this.turnRate, dt > 0 ? wrapAngle(this.yaw - this.yawPrev) / dt : 0, 8, dt)
     this.yawPrev = this.yaw
     const fx = Math.sin(this.yaw), fz = -Math.cos(this.yaw)
@@ -318,9 +318,9 @@ export class Rig {
     const legL = j.fem[1]
     const gp = ph - 0.75
     const amp = clamp(v / s.gait.run)
-    const bob = legL * k * (walk * 0.012 * Math.cos(ph * 2) + trot * 0.032 * Math.cos(ph * 2 - 0.6) * s.bounce + run * (0.05 + 0.055 * amp) * s.bounce * Math.sin(gp + 0.6)) * mv
-    const rock = run * mv * (0.075 + 0.1 * amp) * Math.sin(gp + 2.05) * s.bounce
-    const flex = run * mv * s.flex * (0.12 + 0.17 * amp) * Math.sin(gp + 0.2)
+    const bob = legL * k * (walk * 0.016 * Math.cos(ph * 2) + trot * 0.045 * Math.cos(ph * 2 - 0.6) * s.bounce + run * (0.05 + 0.055 * amp) * s.bounce * Math.sin(gp + 0.6)) * mv
+    const rock = run * mv * (0.1 + 0.13 * amp) * Math.sin(gp + 2.05) * s.bounce
+    const flex = run * mv * s.flex * (0.15 + 0.2 * amp) * Math.sin(gp + 0.2)
     const pitch = slope * 0.92 + (s.id === 4 && this.act === 'alert' ? 0.32 * (1 - mv) : 0) + rock + (this.act === 'sniff' ? -0.03 : 0)
     const crouch = run * 0.055 + trot * 0.012 + (s.id === 4 ? 0.2 * (1 - smooth(s.gait.trot, s.gait.run * 0.6, v)) * mv : 0)
     const groundR = this.headDown * (s.id === 1 ? 0.12 : s.id === 0 ? 0.05 : 0.02)
@@ -382,7 +382,7 @@ export class Rig {
     const s = this.s, j = s.j, R = this.R, O = this.O
     const L = this.look
     const hd = this.headDown
-    const nod = this.gaitW[0]! * mv * 0.05 * Math.sin(this.phase * Math.PI * 4 + 1) + this.gaitW[2]! * mv * -rock * 0.9
+    const nod = this.gaitW[0]! * mv * 0.085 * Math.sin(this.phase * Math.PI * 4 + 1) + this.gaitW[1]! * mv * 0.035 * Math.sin(this.phase * Math.PI * 4 - 0.4) + this.gaitW[2]! * mv * -rock * 1.15
     const range = s.id === 2 ? 0.2 : s.id === 3 ? 0.36 : s.id === 4 ? 0.42 : s.id === 1 ? 0.32 : 0.46
     const upA = (this.neck - 0.35) * range
     let n1 = upA * 0.55 + nod - pitch * 0.45, n2 = upA * 0.45 + nod * 0.5 - pitch * 0.3

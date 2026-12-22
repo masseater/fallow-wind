@@ -46,6 +46,7 @@ export class Player {
   draw = 0
   drawT = 0
   recoil = 0
+  private rise = 0
   sway: [number, number] = [0, 0]
   swayV = { x: 0, y: 0 }
   bob: [number, number] = [0, 0]
@@ -228,6 +229,11 @@ export class Player {
     if (I.hit.has('zoomIn')) this.glass > 0.5 ? (this.glassZoom = Math.min(12, this.glassZoom + 1)) : (this.zoom = Math.min(9, this.zoom + 1))
     if (I.hit.has('zoomOut')) this.glass > 0.5 ? (this.glassZoom = Math.max(5, this.glassZoom - 1)) : (this.zoom = Math.max(3, this.zoom - 1))
     this.recoil = damp(this.recoil, 0, 6.5, dt)
+    if (this.rise > 0 && this.recoil < 0.6) {
+      const back = Math.min(this.rise, this.rise * 5 * dt + 0.0004 * dt * 60)
+      this.rise -= back
+      this.pitch -= back
+    }
     if (this.weapon === 'rifle') {
       this.scope = smooth(0.72, 1, this.aim) * (busy ? 0 : 1)
       if (busy || (!this.chambered && this.rounds > 0 && this.recoil < 0.25)) {
@@ -257,7 +263,9 @@ export class Player {
           this.bolt = 0
           this.release(1)
           this.recoil = 1
-          this.pitch += 0.012 + 0.014 * this.rng.next()
+          const kick = 0.012 + 0.014 * this.rng.next()
+          this.rise += kick
+          this.pitch += kick
           this.yaw += (this.rng.next() - 0.5) * 0.008
           I.rumble(1, 160)
         } else this.bus.emit('handle', { what: 'dry' })

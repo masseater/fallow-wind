@@ -16,6 +16,8 @@ for (const k of (process.argv[2] ?? 'rifle,bow,draw').split(',')) {
     const step = (down, n) => { for (let i = 0; i < n; i++) { I.test = { move: [0, 0], look: [0, 0], down }; g.sim(1) }; g.air.update(n / 60, (x, z, o) => g.s.env.windAt(x, z, o)) }
     const q = g.s, P = q.player
     P.walked = 99
+    if (P.weapon === 'bow' && !s.bow && !s.down?.includes('bow')) step(['rifle'], 150)
+    const sun = g.air.atmo?.light ?? { x: 0, z: 0 }
     if (s.time) { P.place(50, -40, 3.4); q.env.time = s.time; q.env.snap?.(); g.snap(); step([], 30) }
     else if (s.prey) {
       if (s.bow) step(['bow'], 150)
@@ -29,7 +31,7 @@ for (const k of (process.argv[2] ?? 'rifle,bow,draw').split(',')) {
           if (Math.abs(x) > 1900 || Math.abs(z) > 1900 || q.world.waterDepth(x, z) > 0) continue
           P.place(x, z, Math.atan2(a.x - x, -(a.z - z)))
           const open = 1 - q.world.splat(a.x, a.z, 0) - 2 * q.world.splat(a.x, a.z, 2) - Math.abs(q.world.heightAt(x, z) - q.world.heightAt(a.x, a.z)) / s.prey * 4
-          const v = q.sighted(a) + open * 0.3 + (a.i.male ? 0.3 : 0) - i * 0.004
+          const v = q.sighted(a) + open * 0.3 + (a.i.male ? 0.3 : 0) - i * 0.004 - 1.3 * ((a.x - x) * sun.x + (a.z - z) * sun.z) / s.prey
           if (!best || v > best.v) best = { v, a, x, z }
         }
       }

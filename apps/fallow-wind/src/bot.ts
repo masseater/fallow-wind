@@ -121,6 +121,8 @@ export class Bot {
       }
     } else if (this.phase === 'stalk' && a) {
       const d = Math.hypot(a.x - P.x, a.z - P.z)
+      const near = this.o.range < 50 ? S.animals.list.find((q) => !q.dead && q.i.species === a.i.species && q !== a && Math.hypot(q.x - P.x, q.z - P.z) < Math.min(d - 4, this.o.range)) : null
+      if (near) this.prey = near
       if (a.dead) this.go('trail')
       else if (d < this.o.range && S.sighted(a) > 0.45 && this.o.shoot && a.level < 3) this.go('shoot')
       else {
@@ -135,7 +137,7 @@ export class Bot {
           if (along <= 0 || off > along) this.path = this.around(a, wx, wz)
         }
         const low = d < this.o.crouchAt
-        const down = this.o.range < 50 && d < 60
+        const down = this.o.range < 50 && d < 60 && d > this.o.range
         if (down !== (P.stance === 2) && Math.floor(this.t * 2) % 2 && P.speed < 2) out.down.push('prone')
         else if (!down && low !== (P.stance === 1) && Math.floor(this.t * 4) % 2) out.down.push('crouch')
         const run = d > 330 && P.stamina > 0.4 ? (['run'] as Action[]) : []

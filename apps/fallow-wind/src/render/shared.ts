@@ -22,6 +22,7 @@ export const U = {
   sunDir: uniform(new THREE.Vector3(0, 1, 0)),
   sunColor: uniform(new THREE.Color(1, 1, 1)),
   ambient: uniform(new THREE.Color(0.2, 0.2, 0.2)),
+  bounce: uniform(new THREE.Color(0.05, 0.05, 0.05)),
   horizon: uniform(new THREE.Color(0.2, 0.2, 0.2)),
   frame: uniform(0),
 }
@@ -167,7 +168,7 @@ export class WorldTextures {
     this.groundH = Fn(([p]: N[]) => {
       const e = max(p.x.abs(), p.y.abs())
       const r = float(0).toVar()
-      T.If(e.lessThan(HALF - 4), () => r.assign(near(p))).Else(() => r.assign(this.farH(p)))
+      T.If(e.lessThan(HALF - 4), () => { r.assign(near(p)) }).Else(() => { r.assign(this.farH(p)) })
       return r
     }).setLayout({ name: 'groundH', type: 'float', inputs: [{ name: 'p', type: 'vec2' }] })
     this.waterH = Fn(([p]: N[]) => {

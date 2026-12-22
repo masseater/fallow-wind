@@ -14,6 +14,14 @@ const n3 = Fn(([p]: N[]) => {
   const g = (x: number, y: number, z: number) => h3(i.add(vec3(x, y, z)))
   return mix(mix(mix(g(0, 0, 0), g(1, 0, 0), u.x), mix(g(0, 1, 0), g(1, 1, 0), u.x), u.y), mix(mix(g(0, 0, 1), g(1, 0, 1), u.x), mix(g(0, 1, 1), g(1, 1, 1), u.x), u.y), u.z)
 })
+const bumped = (h: (p: N, mk: N) => N, q: N, mk: N) => {
+  const n = T.normalView, p = T.positionView
+  const dx = p.dFdx(), dy = p.dFdy()
+  const r1 = dy.cross(n), r2 = n.cross(dx)
+  const det = dx.dot(r1)
+  const h0 = h(q, mk), gx = h(q.add(q.dFdx()), mk.add(mk.dFdx())).sub(h0), gy = h(q.add(q.dFdy()), mk.add(mk.dFdy())).sub(h0)
+  return det.abs().mul(n).sub(r1.mul(gx).add(r2.mul(gy)).mul(det.sign())).normalize()
+}
 type Mat = 'wood' | 'steel' | 'black' | 'leather' | 'wool' | 'rubber' | 'brass' | 'fletch' | 'limb' | 'glass'
 const material = (k: Mat) => {
   const m = new THREE.MeshStandardNodeMaterial({ metalness: k === 'steel' ? 0.75 : k === 'brass' ? 0.8 : 0, side: k === 'fletch' ? THREE.DoubleSide : THREE.FrontSide }) as N
@@ -22,7 +30,11 @@ const material = (k: Mat) => {
     const w = n3(p.mul(vec3(40, 40, 5)))
     const g = sin(p.y.mul(240).add(p.x.mul(180)).add(w.mul(7)).add(p.z.mul(9))).mul(0.5).add(0.5)
     const pore = n3(p.mul(vec3(900, 900, 60)))
-    m.colorNode = mix(vec3(0.07, 0.031, 0.013), vec3(0.17, 0.082, 0.034), g.mul(0.65).add(w.mul(0.35))).mul(pore.mul(0.4).add(0.75)).mul(k === 'limb' ? 0.7 : 1)
+    m.colorNode = mix(vec3(0.07, 0.031, 0.013), vec3(0.17, 0.082, 0.034), g.mul(0.65).add(w.mul(0.35))).mul(pore.mul(0.4).add(0.75)).mul(1.35)
+    if (k === 'limb') {
+      const edge = smoothstep(0.17, 0.08, T.uv().x.mul(2).fract().sub(0.5).abs())
+      m.colorNode = mix(m.colorNode, vec3(0.36, 0.24, 0.11).mul(w.mul(0.3).add(0.8)), edge.mul(0.85))
+    }
     m.roughnessNode = pore.mul(0.16).add(0.38)
   } else if (k === 'steel') {
     const w = n3(p.mul(vec3(600, 600, 40)))
@@ -34,14 +46,23 @@ const material = (k: Mat) => {
   } else if (k === 'leather') {
     const a = n3(p.mul(620)), b = n3(p.mul(70))
     const crease = smoothstep(0.42, 0.5, n3(p.mul(vec3(330, 330, 330)))).mul(0.2).add(0.8)
-    m.colorNode = mix(vec3(0.12, 0.074, 0.04), vec3(0.2, 0.128, 0.07), b).mul(a.mul(0.45).add(0.72)).mul(crease)
-    m.roughnessNode = a.mul(0.2).add(0.6)
-    const e = T.vec2(a.dFdx(), a.dFdy())
-    m.normalNode = T.normalView.sub(vec3(e.x, e.y, 0).mul(0.35)).normalize()
+    const mk = T.attribute('mark', 'vec4')
+    const occ = smoothstep(0.25, 0.92, mk.x)
+    const seamOf = (mk: N) => smoothstep(0.2, 0.02, mk.z)
+    const stitchOf = (mk: N) => smoothstep(0.05, 0.02, mk.z.sub(0.3).abs()).mul(T.step(0.45, fract(mk.y.mul(34))))
+    const foldOf = (p: N, mk: N) => sin(mk.y.mul(85).add(n3(p.mul(120)).mul(4))).mul(0.5).add(0.5).pow(3).mul(smoothstep(0.16, 0.02, mk.y.sub(0.36).abs()).max(smoothstep(0.1, 0.02, mk.y.sub(0.72).abs())))
+    const worn = smoothstep(0.9, 1, mk.x).mul(smoothstep(0.42, 0.62, n3(p.mul(110))))
+    const seam = seamOf(mk), stitch = stitchOf(mk), fold = foldOf(p, mk)
+    m.colorNode = mix(mix(vec3(0.1, 0.058, 0.03), vec3(0.17, 0.104, 0.055), b), vec3(0.3, 0.215, 0.135), worn.mul(0.45)).mul(a.mul(0.35).add(0.8)).mul(crease).mul(fold.mul(-0.35).add(1)).mul(seam.mul(-0.75).add(1)).add(stitch.mul(vec3(0.16, 0.13, 0.08))).mul(occ.mul(0.72).add(0.28))
+    m.roughnessNode = a.mul(0.2).add(0.52).add(fold.mul(0.15))
+    m.aoNode = occ
+    m.normalNode = bumped((q, k) => n3(q.mul(260)).mul(0.5).add(n3(q.mul(900)).mul(0.16)).sub(foldOf(q, k).mul(0.9)).sub(seamOf(k).mul(1.3)).add(stitchOf(k).mul(0.5)).mul(0.0005), p, mk)
   } else if (k === 'wool') {
     const wv = sin(p.x.add(p.z).mul(1500)).mul(sin(p.y.add(p.z.mul(0.3)).mul(1500))).mul(smoothstep(1.4, 0.35, p.y.mul(1500).fwidth().max(p.z.mul(1500).fwidth()))).mul(0.5).add(0.5)
     const b = n3(p.mul(26))
-    m.colorNode = mix(vec3(0.028, 0.034, 0.02), vec3(0.058, 0.062, 0.036), b).mul(wv.mul(0.5).add(0.68))
+    const occ = smoothstep(0.35, 0.95, T.attribute('mark', 'vec4').x)
+    m.aoNode = occ
+    m.colorNode = mix(vec3(0.034, 0.038, 0.023), vec3(0.074, 0.076, 0.045), b).mul(wv.mul(0.5).add(0.68)).mul(occ.mul(0.65).add(0.35))
     m.roughnessNode = float(0.96)
     const e = T.vec2(wv.dFdx(), wv.dFdy())
     m.normalNode = T.normalView.sub(vec3(e.x, e.y, 0).mul(0.18)).normalize()
@@ -107,6 +128,7 @@ export class Arms {
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3))
       g.setAttribute('normal', new THREE.BufferAttribute(s.nor, 3))
+      g.setAttribute('mark', new THREE.BufferAttribute(s.mark, 4))
       g.setIndex(new THREE.BufferAttribute(s.idx, 1))
       return g
     }
@@ -236,7 +258,7 @@ export class Arms {
     this.sun.color.copy(U.sunColor.value as THREE.Color).multiplyScalar(s.shade)
     this.hemi.position.set(0, 1, 0).applyQuaternion(iq)
     this.hemi.color.copy(U.ambient.value as THREE.Color).multiplyScalar(0.45 + 0.55 * s.shade)
-    this.hemi.groundColor.copy(U.ambient.value as THREE.Color).multiplyScalar(0.16)
+    this.hemi.groundColor.copy(U.bounce.value as THREE.Color).multiplyScalar(0.45 + 0.55 * s.shade)
     const rifle = s.weapon === 'rifle'
     this.rifle.visible = rifle && s.scope < 0.85 && s.lower < 0.98
     this.bow.visible = !rifle && s.lower < 0.98
