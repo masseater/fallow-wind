@@ -9,16 +9,15 @@ export default defineConfig({
   run: ownerSiteRun([
     servesPage({ url: "https://masseater.dev/fallow-wind/", marker: "FALLOW WIND" }),
   ]),
-  root: "pages",
   build: {
-    outDir: "../dist",
+    outDir: "dist",
     emptyOutDir: true,
     target: "esnext",
     assetsDir: ASSETS_DIR,
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 4000,
     rolldownOptions: {
-      input: { "fallow-wind": decodeURIComponent(new URL("pages/fallow-wind/index.html", import.meta.url).pathname) },
+      input: { "fallow-wind": decodeURIComponent(new URL("fallow-wind/index.html", import.meta.url).pathname) },
     },
   },
   worker: { format: "es" },

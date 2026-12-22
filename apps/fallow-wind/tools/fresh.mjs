@@ -1,0 +1,17 @@
+import { createRequire } from 'node:module'
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright')
+const b = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=swiftshader', '--disable-gpu-watchdog'] })
+const p = await b.newPage({ viewport: { width: 480, height: 270 } })
+const logs = []
+p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('code is unreachable') && logs.push(m.type() + ': ' + m.text().slice(0, 500)))
+p.on('pageerror', (e) => logs.push('PAGEERR ' + e))
+await p.goto(process.argv[2])
+await p.waitForFunction(() => window.ready || document.querySelector('#msg'), null, { timeout: 400000 })
+await p.waitForTimeout(4000)
+console.log('題名', await p.title(), await p.locator('button:visible').allTextContents())
+await p.locator('button:visible').first().dispatchEvent('click')
+await p.waitForTimeout(30000)
+console.log('開始後の状態', await p.evaluate(() => window.fw?.game?.state ?? '本番版は内部を公開しない'))
+await p.screenshot({ path: process.argv[3], timeout: 240000 })
+console.log('コンソール', logs.length ? logs : 'エラーと警告 0 件')
+await b.close()
