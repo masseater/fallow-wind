@@ -1,0 +1,120 @@
+export const ACTIONS = ['fire', 'aim', 'run', 'breath', 'crouch', 'prone', 'rifle', 'bow', 'swap', 'glass', 'call', 'wind', 'use', 'journal', 'pause', 'zoomIn', 'zoomOut', 'reload'] as const
+export type Action = (typeof ACTIONS)[number]
+export type Device = 'keys' | 'pad'
+const KEYS: Record<string, Action> = {
+  ShiftLeft: 'run', ShiftRight: 'run', Space: 'breath', KeyC: 'crouch', KeyZ: 'prone', Digit1: 'rifle', Digit2: 'bow', KeyX: 'swap', KeyB: 'glass', KeyQ: 'call', KeyF: 'wind', KeyE: 'use', Tab: 'journal', KeyJ: 'journal', Escape: 'pause', KeyP: 'pause', KeyR: 'reload', Equal: 'zoomIn', Minus: 'zoomOut',
+}
+const PAD: Record<number, Action> = { 0: 'use', 1: 'crouch', 2: 'reload', 3: 'swap', 4: 'glass', 5: 'breath', 6: 'aim', 7: 'fire', 8: 'journal', 9: 'pause', 10: 'run', 11: 'prone', 12: 'zoomIn', 13: 'zoomOut', 14: 'call', 15: 'wind' }
+export const GLYPH: Record<Action | 'move' | 'look', [string, string]> = {
+  move: ['WASD', 'L'], look: ['マウス', 'R'], fire: ['左クリック', 'RT'], aim: ['右クリック', 'LT'], run: ['Shift', 'L3'], breath: ['Space', 'RB'], crouch: ['C', 'B'], prone: ['Z', 'R3'], rifle: ['1', 'Y'], bow: ['2', 'Y'], swap: ['X', 'Y'], glass: ['B', 'LB'], call: ['Q', '←'], wind: ['F', '→'], use: ['E', 'A'], journal: ['Tab', 'View'], pause: ['Esc', 'Menu'], zoomIn: ['ホイール', '↑'], zoomOut: ['ホイール', '↓'], reload: ['R', 'X'],
+}
+
+export class Input {
+  down = new Set<Action>()
+  hit = new Set<Action>()
+  up = new Set<Action>()
+  move: [number, number] = [0, 0]
+  look: [number, number] = [0, 0]
+  device: Device = 'keys'
+  sens = 1
+  invert = false
+  locked = false
+  enabled = false
+  test: { move?: [number, number]; look?: [number, number]; down?: Action[] } | null = null
+  private keys = new Set<string>()
+  private held = new Set<Action>()
+  private mouse: [number, number] = [0, 0]
+  private wheel = 0
+  private el: HTMLElement
+  onLock: ((on: boolean) => void) | null = null
+  constructor(el: HTMLElement) {
+    this.el = el
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Tab' || (this.enabled && KEYS[e.code])) e.preventDefault()
+      if (e.repeat) return
+      this.device = 'keys'
+      this.keys.add(e.code)
+      const a = KEYS[e.code]
+      if (a) this.held.add(a)
+    })
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code)
+      const a = KEYS[e.code]
+      if (a) this.held.delete(a)
+    })
+    window.addEventListener('mousedown', (e) => {
+      if (!this.enabled) return
+      if (!this.locked) this.lock()
+      this.held.add(e.button === 2 ? 'aim' : e.button === 1 ? 'glass' : 'fire')
+      this.device = 'keys'
+    })
+    window.addEventListener('mouseup', (e) => this.held.delete(e.button === 2 ? 'aim' : e.button === 1 ? 'glass' : 'fire'))
+    window.addEventListener('contextmenu', (e) => e.preventDefault())
+    window.addEventListener('mousemove', (e) => {
+      if (!this.locked) return
+      this.mouse[0] += e.movementX
+      this.mouse[1] += e.movementY
+    })
+    window.addEventListener('wheel', (e) => (this.wheel += Math.sign(e.deltaY)), { passive: true })
+    window.addEventListener('blur', () => {
+      this.keys.clear()
+      this.held.clear()
+    })
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === this.el
+      this.onLock?.(this.locked)
+    })
+  }
+  lock() {
+    const p = this.el.requestPointerLock?.() as unknown as Promise<void> | undefined
+    p?.catch?.(() => {})
+  }
+  unlock() {
+    if (document.pointerLockElement) document.exitPointerLock()
+  }
+  poll(dt: number, zoom: number) {
+    const now = new Set<Action>(this.held)
+    let mx = (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0)
+    let my = (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0)
+    const k = 0.0021 * this.sens * zoom
+    let lx = this.mouse[0] * k, ly = this.mouse[1] * k * (this.invert ? -1 : 1)
+    this.mouse = [0, 0]
+    if (this.wheel < 0) now.add('zoomIn')
+    if (this.wheel > 0) now.add('zoomOut')
+    this.wheel = 0
+    const pad = navigator.getGamepads?.().find((g) => g && g.connected)
+    if (pad) {
+      const dz = (v: number) => (Math.abs(v) < 0.14 ? 0 : (Math.abs(v) - 0.14) / 0.86 * Math.sign(v))
+      const [a, b, c, d] = pad.axes.map(dz)
+      const any = a || b || c || d || pad.buttons.some((q) => q.pressed)
+      if (any) this.device = 'pad'
+      mx += a ?? 0
+      my -= b ?? 0
+      lx += (c ?? 0) * Math.abs(c ?? 0) * 3 * dt * this.sens * zoom
+      ly += (d ?? 0) * Math.abs(d ?? 0) * 2.2 * dt * this.sens * zoom * (this.invert ? -1 : 1)
+      pad.buttons.forEach((q, i) => {
+        const act = PAD[i]
+        if (act && (q.pressed || q.value > 0.4)) now.add(act)
+      })
+    }
+    if (this.test) {
+      if (this.test.move) [mx, my] = this.test.move
+      if (this.test.look) {
+        lx = this.test.look[0]
+        ly = this.test.look[1]
+        this.test.look = [0, 0]
+      }
+      for (const a of this.test.down ?? []) now.add(a)
+    }
+    const l = Math.hypot(mx, my)
+    this.move = l > 1 ? [mx / l, my / l] : [mx, my]
+    this.look = [lx, ly]
+    this.hit = new Set([...now].filter((a) => !this.down.has(a)))
+    this.up = new Set([...this.down].filter((a) => !now.has(a)))
+    this.down = now
+  }
+  rumble(strong: number, ms: number) {
+    const pad = navigator.getGamepads?.().find((g) => g && g.connected) as unknown as { vibrationActuator?: { playEffect: (t: string, o: object) => Promise<unknown> } } | undefined
+    pad?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong * 0.6 }).catch(() => {})
+  }
+}

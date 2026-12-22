@@ -1,0 +1,10 @@
+import { open } from './shot.mjs'
+const [w, h] = (process.env.SIZE ?? '960x540').split('x').map(Number)
+const o = await open({ w, h, query: 'index.html?manual' })
+const t = Date.now()
+await o.p.waitForFunction('window.ready || document.querySelector("#msg")', null, { timeout: 240000 }).catch((e) => console.log(String(e)))
+console.log('ready', Date.now() - t)
+await o.p.evaluate(async () => { const e = document.querySelector('#load'); if (e) e.remove(); for (let i = 0; i < 4; i++) { fw.game.frame(0.4); await fw.device.queue.onSubmittedWorkDone() } }).catch((e) => console.log(String(e)))
+await o.p.screenshot({ path: '/tmp/boot.png' })
+console.log(o.logs.slice(0, 12).join('\n'))
+await o.close()

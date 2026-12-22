@@ -1,0 +1,30 @@
+{
+  "name": "fallow-wind-repository",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Fallow Wind, a single-player deer-hunting game that runs entirely in the browser with WebGPU.",
+  "author": {
+    "name": "masseater",
+    "url": "https://github.com/masseater"
+  },
+  "type": "module",
+  "scripts": {
+    "prepare": "vp config",
+    "verify": "tsc --noEmit -p apps/fallow-wind/tsconfig.json && vp run -r build"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:stack",
+    "vite-plus": "catalog:stack"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.30.0",
+      "onFail": "download"
+    }
+  },
+  "engines": {
+    "node": "26.15.1"
+  }
+}

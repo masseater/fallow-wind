@@ -1,0 +1,78 @@
+packages:
+  - apps/*
+
+registry: https://npm.flatt.tech/
+networkConcurrency: 8
+fetchRetries: 6
+fetchRetryMintimeout: 10000
+fetchRetryMaxtimeout: 120000
+
+catalogMode: prefer
+
+catalog:
+  "@cloudflare/workers-types": 5.20261214.1
+  "@effect/platform-node": 4.2.1
+  "@effect/vitest": 4.2.1
+  "@opentelemetry/api": 1.10.0
+  "@r_masseater/cloudflare-site": 0.1.2
+  "@r_masseater/workers-otel": 0.18.0
+  "@types/node": 26.6.12
+  "@types/three": 0.188.0
+  parse5: 8.1.1
+  three: 0.188.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+catalogs:
+  stack:
+    "@alchemy.run/cloudflare": 2.0.0-beta.88
+    alchemy: 2.0.0-beta.88
+    effect: 4.2.1
+    typescript: 7.1.0-beta
+    vite-plus: 1.11.1
+overrides:
+  vite@*: "catalog:" # exit: unused
+  glob@>=9.0.0 <=14.0.5: ^14.0.6 # exit: unused
+  "capnp-es>typescript": "-" # exit: npm:capnp-es drops typescript || npm:capnp-es allows typescript@>=7
+allowBuilds:
+  "@r_masseater/vite-plus-adopt": true
+  esbuild: true
+  workerd: true
+  protobufjs: false
+permissions:
+  "@r_masseater/cloudflare-site":
+    skills: true
+  "@r_masseater/node-repo":
+    skills: true
+  "@r_masseater/vite-plus-adopt":
+    skills: true
+  "@r_masseater/workers-otel":
+    skills: true
+  modern-web-guidance:
+    skills: true
+audit:
+  ignorePrune: true
+patchedDependencies:
+  "alchemy@2.0.0-beta.88": patches/alchemy@2.0.0-beta.88.patch # exit: npm:alchemy@>2.0.0-beta.88
+  "@alchemy.run/cloudflare@2.0.0-beta.88": patches/@alchemy.run__cloudflare@2.0.0-beta.88.patch # exit: npm:@alchemy.run/cloudflare@>2.0.0-beta.88
+  "effect@4.2.1": patches/effect@4.2.1.patch # exit: npm:effect@>4.2.1
+minimumReleaseAgeExcludePrune: true
+minimumReleaseAgeExclude:
+  - "@r_masseater/*"
+  - effect
+  - "@effect/*"
+  - alchemy
+  - "@alchemy.run/*"
+  - "@distilled.cloud/*"
+  - vite-plus
+  - oxlint
+  - oxfmt
+  - tsrs
+  - vitest
+  - "@voidzero-dev/*"
+  - "@oxlint/*"
+  - "@oxlint-tsgolint/*"
+  - "@oxfmt/*"
+  - "@oxc-project/*"
+  - "@tsrs/*"
+  - "@vitest/*"
+  - "@types/three@0.188.0"
+  - three@0.188.0

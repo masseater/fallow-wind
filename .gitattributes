@@ -1,0 +1,3 @@
+pnpm-lock.yaml linguist-generated
+*.d.*.ts linguist-generated
+patches/** -whitespace

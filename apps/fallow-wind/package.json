@@ -1,0 +1,31 @@
+{
+  "name": "fallow-wind",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The game itself, as a static site.",
+  "type": "module",
+  "scripts": {
+    "build": "vp build"
+  },
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "dependencies": {
+    "@r_masseater/cloudflare-site": "catalog:"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "catalog:stack",
+    "@cloudflare/workers-types": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@opentelemetry/api": "catalog:",
+    "@r_masseater/workers-otel": "catalog:",
+    "alchemy": "catalog:stack",
+    "effect": "catalog:stack",
+    "typescript": "catalog:stack",
+    "vite": "catalog:",
+    "vite-plus": "catalog:stack",
+    "parse5": "catalog:",
+    "three": "catalog:",
+    "@types/three": "catalog:"
+  }
+}
