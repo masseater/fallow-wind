@@ -80,3 +80,4 @@ kbd{font:inherit;font-size:14px;line-height:1;padding:6px 9px;border:1px solid r
 .acts button{background:none;border:1px solid var(--line);border-radius:3px;padding:7px 16px;cursor:pointer}
 .acts button:hover,.acts button:focus{outline:0;border-color:var(--mark)}
 @media (max-height:700px){.harvest .side{padding-top:4vh}.harvest h1{font-size:24px}.harvest .sub{margin-bottom:12px}.harvest dl{gap:3px 22px;margin-bottom:12px}.harvest .sum{padding-top:8px}.harvest .sum b{font-size:30px}}
+#msg pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font:12px/1.7 ui-monospace,Consolas,monospace;color:var(--dim);margin:18px 0}

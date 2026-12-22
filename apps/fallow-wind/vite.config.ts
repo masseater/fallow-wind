@@ -1,6 +1,7 @@
 import { ownerSiteRun, servesPage } from "@r_masseater/cloudflare-site/run-tasks";
 import { staticPageHeaders } from "@r_masseater/workers-otel/security-headers/vite";
 import { defineConfig } from "vite-plus";
+import { plainHeaders } from "./plain-headers.ts";
 
 const ASSETS_DIR = "fallow-wind/assets";
 
@@ -23,5 +24,6 @@ export default defineConfig({
   worker: { format: "es" },
   plugins: [
     staticPageHeaders({ assetsDir: ASSETS_DIR, scriptSources: {}, permissions: {}, headTags: [] }),
+    plainHeaders(),
   ],
 });

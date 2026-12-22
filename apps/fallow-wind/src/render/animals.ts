@@ -128,7 +128,7 @@ export class Herd {
           if (j) w.postMessage({ sid: j[0], male: j[1] })
           else w.terminate()
         }
-        w.onerror = (e) => rej(new Error(e.message))
+        w.onerror = (e) => rej(new Error(e.message ? `flesh.worker: ${e.message}` : 'flesh.worker を読み込めない'))
         w.onmessage = (e) => {
           out.set(`${e.data.sid}${e.data.male ? 'm' : 'f'}`, e.data.lods)
           progress(out.size / total)
