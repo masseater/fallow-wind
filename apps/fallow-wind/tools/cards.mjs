@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { open } from './shot.mjs'
-const { p, close } = await open({ w: 320, h: 180, query: '?seed=7' })
+const { p, close } = await open({ w: 320, h: 180, query: 'lab.html?seed=7' })
 await p.waitForFunction('window.ready', null, { timeout: 100000 })
 const u = await p.evaluate(() => {
   const c = window.view.forest.cards, ks = Object.keys(c), S = 384

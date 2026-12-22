@@ -1,3 +1,4 @@
+import { Pads } from './pads.ts'
 export const ACTIONS = ['fire', 'aim', 'run', 'breath', 'crouch', 'prone', 'rifle', 'bow', 'swap', 'glass', 'call', 'wind', 'use', 'journal', 'pause', 'zoomIn', 'zoomOut', 'reload'] as const
 export type Action = (typeof ACTIONS)[number]
 export type Device = 'keys' | 'pad'
@@ -21,6 +22,8 @@ export class Input {
   locked = false
   enabled = false
   test: { move?: [number, number]; look?: [number, number]; down?: Action[] } | null = null
+  pads = new Pads()
+  private skip = 0
   private keys = new Set<string>()
   private held = new Set<Action>()
   private mouse: [number, number] = [0, 0]
@@ -32,7 +35,7 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || (this.enabled && KEYS[e.code])) e.preventDefault()
       if (e.repeat) return
-      this.device = 'keys'
+      this.byHand()
       this.keys.add(e.code)
       const a = KEYS[e.code]
       if (a) this.held.add(a)
@@ -46,12 +49,14 @@ export class Input {
       if (!this.enabled) return
       if (!this.locked) this.lock()
       this.held.add(e.button === 2 ? 'aim' : e.button === 1 ? 'glass' : 'fire')
-      this.device = 'keys'
+      this.byHand()
     })
     window.addEventListener('mouseup', (e) => this.held.delete(e.button === 2 ? 'aim' : e.button === 1 ? 'glass' : 'fire'))
     window.addEventListener('contextmenu', (e) => e.preventDefault())
     window.addEventListener('mousemove', (e) => {
-      if (!this.locked) return
+      if (!this.locked || performance.now() < this.skip) return
+      if (Math.abs(e.movementX) > innerWidth / 3 || Math.abs(e.movementY) > innerHeight / 3) return
+      if (e.movementX || e.movementY) this.byHand()
       this.mouse[0] += e.movementX
       this.mouse[1] += e.movementY
     })
@@ -62,12 +67,20 @@ export class Input {
     })
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.el
+      this.mouse = [0, 0]
+      this.skip = performance.now() + 80
       this.onLock?.(this.locked)
     })
   }
   lock() {
-    const p = this.el.requestPointerLock?.() as unknown as Promise<void> | undefined
-    p?.catch?.(() => {})
+    const ask = (o?: object) => (this.el.requestPointerLock as unknown as ((o?: object) => Promise<void> | undefined) | undefined)?.call(this.el, o)
+    ask({ unadjustedMovement: true })?.catch?.((e: unknown) => {
+      if (e instanceof DOMException && e.name === 'NotSupportedError') ask()?.catch?.(() => {})
+    })
+  }
+  private byHand() {
+    this.device = 'keys'
+    this.pads.settle()
   }
   unlock() {
     if (document.pointerLockElement) document.exitPointerLock()
@@ -82,20 +95,16 @@ export class Input {
     if (this.wheel < 0) now.add('zoomIn')
     if (this.wheel > 0) now.add('zoomOut')
     this.wheel = 0
-    const pad = navigator.getGamepads?.().find((g) => g && g.connected)
-    if (pad) {
-      const dz = (v: number) => (Math.abs(v) < 0.14 ? 0 : (Math.abs(v) - 0.14) / 0.86 * Math.sign(v))
-      const [a, b, c, d] = pad.axes.map(dz)
-      const any = a || b || c || d || pad.buttons.some((q) => q.pressed)
-      if (any) this.device = 'pad'
-      mx += a ?? 0
-      my -= b ?? 0
-      lx += (c ?? 0) * Math.abs(c ?? 0) * 3 * dt * this.sens * zoom
-      ly += (d ?? 0) * Math.abs(d ?? 0) * 2.2 * dt * this.sens * zoom * (this.invert ? -1 : 1)
-      pad.buttons.forEach((q, i) => {
-        const act = PAD[i]
-        if (act && (q.pressed || q.value > 0.4)) now.add(act)
-      })
+    const pad = this.pads
+    pad.poll(dt)
+    if (pad.used) {
+      this.device = 'pad'
+      const [a, b, c, d] = pad.axes
+      mx += a
+      my -= b
+      lx += c * Math.abs(c) * 3 * dt * this.sens * zoom
+      ly += d * Math.abs(d) * 2.2 * dt * this.sens * zoom * (this.invert ? -1 : 1)
+      for (const q of pad.buttons) if (PAD[q]) now.add(PAD[q])
     }
     if (this.test) {
       if (this.test.move) [mx, my] = this.test.move
@@ -114,7 +123,6 @@ export class Input {
     this.down = now
   }
   rumble(strong: number, ms: number) {
-    const pad = navigator.getGamepads?.().find((g) => g && g.connected) as unknown as { vibrationActuator?: { playEffect: (t: string, o: object) => Promise<unknown> } } | undefined
-    pad?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong * 0.6 }).catch(() => {})
+    if (this.device === 'pad') this.pads.rumble(strong, ms)
   }
 }

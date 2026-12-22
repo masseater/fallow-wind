@@ -1,3 +1,4 @@
+import { Pads } from '../player/pads.ts'
 import type { Bus } from '../core/bus.ts'
 import { clamp } from '../core/math.ts'
 import { GLYPH, type Action, type Device } from '../player/input.ts'
@@ -44,6 +45,7 @@ export class UI {
   el: Record<string, HTMLElement> = {}
   device: Device = 'keys'
   private timers = new Map<string, number>()
+  private pads = new Pads()
   private padT = 0
   private padPrev = new Set<number>()
   onBack: () => void = () => {}
@@ -102,12 +104,12 @@ export class UI {
   }
   pollPad(dt: number) {
     if (!this.cur) return
-    const pad = navigator.getGamepads?.().find((g) => g && g.connected)
-    if (!pad) return
+    const pad = this.pads
+    pad.poll(dt)
     this.padT -= dt
-    const now = new Set(pad.buttons.flatMap((b, i) => (b.pressed ? [i] : [])))
+    const now = pad.buttons
     const hit = (i: number) => now.has(i) && !this.padPrev.has(i)
-    const y = pad.axes[1] ?? 0
+    const y = pad.axes[1]
     if (hit(13) || (y > 0.6 && this.padT <= 0)) this.shift(1), (this.padT = 0.25)
     if (hit(12) || (y < -0.6 && this.padT <= 0)) this.shift(-1), (this.padT = 0.25)
     const a = document.activeElement

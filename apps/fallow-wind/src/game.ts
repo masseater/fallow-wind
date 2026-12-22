@@ -137,7 +137,7 @@ export class Game {
       P.excite = 1
       if (w !== 'rifle') return
       const d = P.dir()
-      for (let i = 0; i < 9; i++) this.air.puff(P.x + d[0] * 1.1, P.eyeY - 0.06 + d[1] * 1.1, P.z + d[2] * 1.1, [d[0] * (3 + i * 1.6) + this.rng.gauss() * 0.4, d[1] * (3 + i) + this.rng.gauss() * 0.4, d[2] * (3 + i * 1.6) + this.rng.gauss() * 0.4], { life: 1 + this.rng.next() * 1.6, r0: 0.08, r1: 0.9 + this.rng.next() * 0.7, a: 0.2, drag: 4 })
+      for (let i = 0; i < 14; i++) this.air.puff(P.x + d[0] * 1.1, P.eyeY - 0.06 + d[1] * 1.1, P.z + d[2] * 1.1, [d[0] * (2 + i * 1.5) + this.rng.gauss() * 1.1, d[1] * (2 + i * 1.5) + this.rng.gauss() * 0.7, d[2] * (2 + i * 1.5) + this.rng.gauss() * 1.1], { life: 0.5 + this.rng.next() * 1.3, r0: 0.05, r1: 0.7 + this.rng.next() * 1.1, a: 0.085, drag: 4 })
     }
   }
   private impact(x: number, y: number, z: number, what: string) {

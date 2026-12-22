@@ -140,7 +140,7 @@ export class Bot {
         else if (!down && low !== (P.stance === 1) && Math.floor(this.t * 4) % 2) out.down.push('crouch')
         const run = d > 330 && P.stamina > 0.4 ? (['run'] as Action[]) : []
         const wary = this.o.range < 50 && d < 85
-        const eyes = wary && S.animals.list.some((q) => !q.dead && Math.hypot(q.x - P.x, q.z - P.z) < 85 && q.i.species === a.i.species && q.act !== 'graze' && q.act !== 'sleep' && Math.abs(wrapAngle(Math.atan2(P.x - q.x, -(P.z - q.z)) - q.yaw - q.rig.look.yaw)) < 2)
+        const eyes = wary && this.since % 240 < 150 && S.animals.list.some((q) => !q.dead && Math.hypot(q.x - P.x, q.z - P.z) < 85 && q.i.species === a.i.species && q.act !== 'graze' && q.act !== 'sleep' && Math.abs(wrapAngle(Math.atan2(P.x - q.x, -(P.z - q.z)) - q.yaw - q.rig.look.yaw)) < 2)
         out = this.walk(dt, [...out.down, ...run], (a.level > 0 && d < 160) || eyes ? 0 : wary ? 0.6 : 1)
         if (a.level === 3 && this.since > 20) {
           this.say(`${SPECIES[a.i.species]!.jp}に気づかれた(${d.toFixed(0)} m、${{ sight: '目', sound: '耳', smell: '鼻', herd: '仲間', wolf: '狼', hit: '被弾', '': '' }[a.why]})`)

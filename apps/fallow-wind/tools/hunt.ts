@@ -49,7 +49,7 @@ if (process.argv[1]?.endsWith('hunt.ts')) {
     console.log('tracks within 8 m', n, 'herd at', Math.hypot(L.x - s.player.x, L.z - s.player.z).toFixed(0), 'm', L.herd.moving, L.act)
     s.onFound = (f) => console.log('   ', f.title, f.line, f.rel.toFixed(2))
     t = performance.now()
-    const b = play(s, { weapon, range: weapon === 'bow' ? 27 : 85 }, 900)
+    const b = play(s, { weapon, range: weapon === 'bow' ? 27 : 85 }, 2400)
     console.log(b.log.map((l) => `${l.t}s ${l.what}`).join('\n'))
     console.log(weapon, 'sim', b.t.toFixed(0), 's in', (performance.now() - t) | 0, 'ms', s.records[0], s.goals)
     const j = JSON.stringify(s.save())

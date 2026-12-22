@@ -273,30 +273,32 @@ const bakeCards = async (b: Baker, r: Rng) => {
   }
   const pine = new MeshBuilder()
   {
-    const tuft = (o: V3, d: V3) => {
-      for (let k = 0; k < 40; k++) {
-        const t = r.next()
+    const brush = (o: V3, d: V3, L: number) => {
+      const n = Math.round(L * 470)
+      for (let k = 0; k < n; k++) {
+        const t = Math.sqrt(r.range(0.12, 1))
         const a = r.next() * 6.28
-        const nd = norm(add(d, [Math.cos(a), Math.sin(a) * 0.6, Math.sin(a + 1)], r.range(0.5, 1.15)))
-        const g = r.range(0.7, 1.25), c = srgb(78, 100, 58)
-        pine.needle(add(o, d, -0.11 * t), nd, r.range(0.1, 0.17), 0.0022, [c[0] * g, c[1] * g, c[2] * g])
+        const nd = norm(add(d, [Math.cos(a), Math.sin(a) * 0.6, Math.sin(a + 1)], r.range(0.35, 0.95)))
+        const g = r.range(0.62, 1.2) * (0.7 + 0.4 * t), c = srgb(78, 102, 60)
+        pine.needle(add(o, d, L * t), nd, r.range(0.065, 0.115), 0.0027, [c[0] * g, c[1] * g, c[2] * g])
       }
     }
     const br = (o: V3, d: V3, L: number, W: number, dep: number) => {
-      const c = srgb(128, 92, 62)
+      const c = srgb(118, 84, 58)
       const e = add(o, d, L)
       pine.tube([o, add(add(o, d, L * 0.5), [0, 0.02, 0]), e], [W, W * 0.75, W * 0.4], 5, () => c)
-      tuft(e, d)
+      if (dep < 2) brush(dep ? add(o, d, L * 0.2) : o, d, dep ? L * 0.8 : L)
+      else brush(add(o, d, L * 0.78), d, L * 0.22)
       if (dep) {
-        const m = dep > 1 ? 6 : 3
+        const m = dep > 1 ? 11 : 3
         for (let k = 0; k < m; k++) {
-          const t = 0.3 + (0.66 * k) / m
-          const q = rotAxis(d, [0, 1, 0], (k % 2 ? 1 : -1) * r.range(0.5, 0.95))
-          br(add(o, d, L * t), q, L * 0.42 * (1.2 - t * 0.7), W * 0.55, dep - 1)
+          const t = dep > 1 ? 0.2 + (0.72 * k) / m : 0.35 + 0.2 * k
+          const q = rotAxis(d, [0, 1, 0], (k % 2 ? 1 : -1) * r.range(0.55, 0.95))
+          br(add(o, d, L * t), q, L * (dep > 1 ? 0.46 : 0.5) * (1.2 - t * 0.75), W * 0.5, dep - 1)
         }
-      } else tuft(add(o, d, L * 0.45), d)
+      }
     }
-    br([0, 0, 0.5], [0, 0, -1], 0.84, 0.012, 2)
+    br([0, 0, 0.5], [0, 0, -1], 0.9, 0.0105, 2)
   }
   const spray = (cols: V3[], L0: number, W0: number, n: number, tip: number, weep: number) => {
     const m = new MeshBuilder()

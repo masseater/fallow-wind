@@ -13,8 +13,9 @@ for (const k of (process.argv[2] ?? 'rifle,bow,draw').split(',')) {
   const s = S[k]
   await p.evaluate(async ({ s, k }) => {
     const g = fw.game, I = g.input
-    const step = (down, n) => { for (let i = 0; i < n; i++) { I.test = { move: [0, 0], look: [0, 0], down }; g.sim(1) } }
+    const step = (down, n) => { for (let i = 0; i < n; i++) { I.test = { move: [0, 0], look: [0, 0], down }; g.sim(1) }; g.air.update(n / 60, (x, z, o) => g.s.env.windAt(x, z, o)) }
     const q = g.s, P = q.player
+    P.walked = 99
     if (s.time) { P.place(50, -40, 3.4); q.env.time = s.time; q.env.snap?.(); g.snap(); step([], 30) }
     else if (s.prey) {
       if (s.bow) step(['bow'], 150)
