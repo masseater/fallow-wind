@@ -65,6 +65,8 @@ const buildNormals = (g: Float32Array, n: number, cell: number, cub: boolean) =>
   return o
 }
 
+export const TREAD = 256
+export const TREAD_M = 0.25
 export class WorldTextures {
   height: THREE.DataTexture
   far: THREE.DataTexture
@@ -76,6 +78,10 @@ export class WorldTextures {
   farNormal: THREE.DataTexture
   basin: THREE.DataTexture
   sunmap: THREE.DataTexture
+  tread: THREE.DataTexture
+  treadData = new Uint8Array(TREAD * TREAD * 4)
+  treadO = T.uniform(new THREE.Vector2(1e6, 0))
+  treadAt: N
   sunData = new Uint8Array(512 * 512 * 4).fill(255)
   groundH: N
   farH: N
@@ -127,6 +133,13 @@ export class WorldTextures {
     this.basin.magFilter = this.basin.minFilter = THREE.LinearFilter
     this.basin.needsUpdate = true
     this.sunmap = byteTex(this.sunData, 512, 512, false)
+    this.tread = byteTex(this.treadData, TREAD, TREAD, false)
+    this.tread.wrapS = this.tread.wrapT = THREE.ClampToEdgeWrapping
+    this.treadAt = (p: N) => {
+      const u = p.sub(this.treadO).div(TREAD * TREAD_M).toVar()
+      const e = max(u.x.sub(0.5).abs(), u.y.sub(0.5).abs())
+      return texture(this.tread, u).level(0).mul(T.step(e, 0.495))
+    }
 
     const H = texture(this.height), F = texture(this.far), W = texture(this.water)
     this.farH = Fn(([p]: N[]) => {

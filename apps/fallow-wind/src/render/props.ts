@@ -292,7 +292,16 @@ export class Props {
           a[o + 2] = Z
           a[o + 3] = sc
           a[o + 4] = hash2(x, z, l.rnd + i * 5 + 4) * 6.28
-          w.normalAt(X, Z, nrm, 1.2)
+          w.normalAt(X, Z, nrm, Math.max(1.2, sc * 0.8))
+          if (l.d.mat === 'rock' && sc > 0.35) {
+            let gap = 0
+            const h0 = w.heightAt(X, Z), rr = sc * 0.85
+            for (let k = 0; k < 8; k++) {
+              const dx = Math.cos(k * 0.7854) * rr, dz = Math.sin(k * 0.7854) * rr
+              gap = Math.max(gap, h0 - (nrm.x * dx + nrm.z * dz) / nrm.y - w.heightAt(X + dx, Z + dz))
+            }
+            a[o + 1]! -= Math.min(gap, sc * 0.6)
+          }
           a[o + 5] = nrm.x
           a[o + 6] = nrm.y
           a[o + 7] = nrm.z

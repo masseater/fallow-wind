@@ -27,7 +27,7 @@ for (const k of (process.argv[2] ?? 'rifle,bow,draw').split(',')) {
           const x = a.x + Math.sin(y) * s.prey, z = a.z + Math.cos(y) * s.prey
           if (Math.abs(x) > 1900 || Math.abs(z) > 1900 || q.world.waterDepth(x, z) > 0) continue
           P.place(x, z, Math.atan2(a.x - x, -(a.z - z)))
-          const open = 1 - q.world.splat(a.x, a.z, 0)
+          const open = 1 - q.world.splat(a.x, a.z, 0) - 2 * q.world.splat(a.x, a.z, 2) - Math.abs(q.world.heightAt(x, z) - q.world.heightAt(a.x, a.z)) / s.prey * 4
           const v = q.sighted(a) + open * 0.3 + (a.i.male ? 0.3 : 0) - i * 0.004
           if (!best || v > best.v) best = { v, a, x, z }
         }
@@ -46,7 +46,9 @@ for (const k of (process.argv[2] ?? 'rifle,bow,draw').split(',')) {
       hold([s.glass ? 'glass' : 'aim'], s.bow ? 110 : 70)
       if (s.flee) { at(0.1, 0.2); step(['aim', 'fire'], 2); hold([], 110) }
       if (s.wound) {
-        at(); step(['aim', 'fire'], 2); hold([], 420)
+        const hit = () => [...q.traces.list.values()].some((t) => t.kind === 'blood')
+        for (let k = 0; k < 4 && !hit(); k++) { hold(['aim'], 70); at(); step(['aim', 'fire'], 2); hold([], 160) }
+        step([], 300)
         let b = null
         for (const t of q.traces.list.values()) if (t.kind === 'blood' && (!b || t.born < b.born)) b = t
         if (b) { P.place(b.x - Math.sin(b.yaw) * 1.5, b.z + Math.cos(b.yaw) * 1.5, b.yaw); P.pitch = -0.55; g.snap(); step([], 20) }
@@ -54,8 +56,9 @@ for (const k of (process.argv[2] ?? 'rifle,bow,draw').split(',')) {
       if (!s.wound) at()
       if (s.prey) window.dbg = { id: a.id, lv: a.level, ax: a.x, az: a.z, rx: a.rig.x, ry: a.rig.y, rz: a.rig.z, gy: q.world.heightAt(a.x, a.z), k: a.rig.k, px: P.x, pz: P.z, eye: P.eyeY, yaw: P.yaw, pitch: P.pitch, s: q.sighted(a), act: a.rig.act, dead: a.dead, n: g.herd.body.flat().map((b) => b.n) }
     } else if (s.track) {
+      const val = (t) => q.traces.visible(t) - q.world.splat(t.x, t.z, 3) * (s.reed ? -1 : 1)
       let b = null
-      for (const t of q.traces.list.values()) if (t.kind === (s.track === true ? 'track' : s.track) && t.species === 0 && q.animals.list.every((a) => Math.hypot(a.x - t.x, a.z - t.z) > 18) && (!b || q.traces.visible(t) > q.traces.visible(b))) b = t
+      for (const t of q.traces.list.values()) if (t.kind === (s.track === true ? 'track' : s.track) && t.species === 0 && q.animals.list.every((a) => Math.hypot(a.x - t.x, a.z - t.z) > 18) && (!b || val(t) > val(b))) b = t
       if (b) { P.place(b.x - Math.sin(b.yaw) * 1.1, b.z + Math.cos(b.yaw) * 1.1, b.yaw); P.pitch = -0.85; q.env.time = 10; q.env.snap?.(); g.snap(); step([], 20) }
     } else if (s.fire) { step(['aim'], 80); step(['aim', 'fire'], 2); step([], 34) }
     else { step(s.down, s.pre ?? 3); step(s.then ?? s.down, s.n) }

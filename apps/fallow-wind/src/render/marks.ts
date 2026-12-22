@@ -5,7 +5,7 @@ import { TRACE, type Traces } from '../sim/traces.ts'
 import type { Rig } from '../sim/pose.ts'
 import { arrowMesh } from './arms.ts'
 import { toView } from './foliage.ts'
-import { U, type WorldTextures } from './shared.ts'
+import { TREAD, TREAD_M, U, type WorldTextures } from './shared.ts'
 import { T, type N } from './tsl.ts'
 import { vnoise } from './terrain.ts'
 
@@ -19,8 +19,10 @@ export class Marks {
   b: THREE.InstancedBufferAttribute
   last = { v: -1, x: 1e9, z: 0, t: 0 }
   traces: Traces
+  tex: WorldTextures
   constructor(tr: Traces, tex: WorldTextures) {
     this.traces = tr
+    this.tex = tex
     const S = 7
     const p: number[] = [], idx: number[] = []
     for (let y = 0; y <= S; y++) for (let x = 0; x <= S; x++) p.push(x / S - 0.5, 0, y / S - 0.5)
@@ -153,7 +155,7 @@ export class Marks {
     const l = this.last
     l.t += dt
     if (l.v === this.traces.version && Math.hypot(eye.x - l.x, eye.z - l.z) < 1.5 && l.t < 2) return
-    if (l.t < 0.12) return
+    if (l.t < 0.12 && Math.hypot(eye.x - l.x, eye.z - l.z) < 3) return
     l.v = this.traces.version
     l.x = eye.x
     l.z = eye.z
@@ -162,17 +164,49 @@ export class Marks {
     const list: { t: Parameters<Parameters<Traces['near']>[3]>[0]; d: number }[] = []
     this.traces.near(eye.x, eye.z, R, (t, d) => list.push({ t, d }))
     list.sort((a, b) => a.d - b.d)
+    this.stamp(eye)
     const n = Math.min(CAP, list.length)
     const A = this.a.array as Float32Array, B = this.b.array as Float32Array
     for (let i = 0; i < n; i++) {
       const t = list[i]!.t
       const k = TRACE.indexOf(t.kind)
-      const span = (k === 0 ? (t.species === 1 ? 0.3 : 0.15) : k === 1 ? 0.14 : k === 2 ? 0.9 : k === 3 ? (t.species === 1 ? 2.7 : t.species === 4 ? 0.5 : 1.7) : 0.24) * Math.max(0.55, t.size)
+      const span = (k === 0 ? (t.species === 1 ? 0.34 : 0.19) : k === 1 ? 0.14 : k === 2 ? 0.9 : k === 3 ? (t.species === 1 ? 2.7 : t.species === 4 ? 0.5 : 1.7) : 0.24) * Math.max(0.55, t.size)
       A.set([t.x, t.z, t.yaw, span], i * 4)
-      B.set([k, t.species, k === 4 ? clamp(1 - this.traces.age(t) / 1.2) : clamp(this.traces.visible(t) * 1.15), k === 3 ? span : Math.max(0.55, t.size)], i * 4)
+      B.set([k, t.species, k === 4 ? clamp(1 - this.traces.age(t) / 1.2) : clamp(this.traces.visible(t) * 1.15), k === 3 ? span : Math.max(0.55, t.size) * (k === 0 ? 1.25 : 1)], i * 4)
     }
     this.geo.instanceCount = n
     this.a.needsUpdate = this.b.needsUpdate = true
+  }
+  stamp(eye: THREE.Vector3) {
+    const D = this.tex.treadData, half = (TREAD * TREAD_M) / 2
+    const ox = Math.round((eye.x - half) / TREAD_M) * TREAD_M, oz = Math.round((eye.z - half) / TREAD_M) * TREAD_M
+    this.tex.treadO.value.set(ox, oz)
+    for (let i = 0; i < D.length; i += 4) {
+      D[i] = D[i + 1] = 0
+      D[i + 2] = D[i + 3] = 128
+    }
+    this.traces.near(eye.x, eye.z, half * 1.42, (t) => {
+      const blood = t.kind === 'blood'
+      const vis = blood ? 1 - clamp(this.traces.age(t) / 14) : clamp(1 - this.traces.age(t) / (t.kind === 'bed' ? 30 : 9))
+      const big = t.species === 1 ? 1.35 : t.species === 4 ? 0.5 : 1
+      const r = t.kind === 'bed' ? 1.05 * big : t.kind === 'browse' ? 0.7 : t.kind === 'scat' ? 0.4 : blood ? 0.42 : 0.42 * big
+      const c = r / TREAD_M, cx = (t.x - ox) / TREAD_M - 0.5, cz = (t.z - oz) / TREAD_M - 0.5
+      const fx = Math.sin(t.yaw) * 0.5 + 0.5, fz = -Math.cos(t.yaw) * 0.5 + 0.5
+      const p = (t.kind === 'bed' ? 1 : blood ? 0.3 : t.kind === 'track' ? 0.8 : 0.6) * vis * 255
+      for (let y = Math.max(0, Math.ceil(cz - c)); y <= Math.min(TREAD - 1, cz + c); y++)
+        for (let x = Math.max(0, Math.ceil(cx - c)); x <= Math.min(TREAD - 1, cx + c); x++) {
+          const q = 1 - Math.hypot(x - cx, y - cz) / c
+          if (q <= 0) continue
+          const i = (y * TREAD + x) * 4, k = Math.min(1, q * 1.8)
+          if (p * k > D[i]!) {
+            D[i] = p * k
+            D[i + 2] = fx * 255
+            D[i + 3] = fz * 255
+          }
+          if (blood) D[i + 1] = Math.max(D[i + 1]!, vis * k * 255)
+        }
+    })
+    this.tex.tread.needsUpdate = true
   }
 }
 

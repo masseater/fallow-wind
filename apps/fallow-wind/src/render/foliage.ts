@@ -915,6 +915,10 @@ export class Grass {
         pr.assign(max(pr, k))
         prd.addAssign(normalize(v.add(0.001)).mul(k))
       }
+      const td = (bi < 2 ? tex.treadAt(root) : vec4(0)).toVar()
+      const down = smoothstep(0.06, 0.6, td.r.add(B.y.sub(0.5).mul(0.16))).mul(0.8).toVar()
+      prd.addAssign(td.ba.mul(2).sub(1).mul(down).mul(1.1))
+      pr.assign(max(pr, down))
       hgt.mulAssign(pr.mul(-0.72).add(1))
       const cap = U.eye.y.sub(y).sub(0.16).max(0.1)
       hgt.assign(mix(hgt, hgt.min(cap), U.part.mul(smoothstep(30, 14, d.mul(U.lod)))))
@@ -952,6 +956,7 @@ export class Grass {
       gr.assign(mix(gr, mix(vec3(0.3, 0.225, 0.11), vec3(0.17, 0.165, 0.055), smoothstep(0.35, 0.75, B.z.mul(0.5).add(nz.mul(0.5)))), reed.mul(0.8)))
       gr.assign(mix(gr, vec3(0.12, 0.075, 0.045), reed.mul(stem).mul(smoothstep(0.62, 0.74, t))))
       gr.assign(mix(gr, base.mul(1.75), smoothstep(20, 110, d).mul(0.65).add(0.15)))
+      gr.assign(mix(gr, vec3(0.085, 0.008, 0.005), smoothstep(0.12, 0.55, td.g.sub(B.z.mul(0.6))).mul(smoothstep(0.1, 0.35, t)).mul(0.92)))
       vC.assign(gr.mul(B.z.mul(0.4).add(0.8)).mul(mix(0.5, 1.12, t.pow(0.7))))
       vT.assign(t)
       vAo.assign(mix(0.32, 1, smoothstep(0, 0.7, t)).mul(tex.canopyAO(vec3(root.x, 0, root.y), 0)))
