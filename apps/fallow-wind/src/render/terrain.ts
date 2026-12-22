@@ -43,7 +43,7 @@ export const fracture = Fn(([p, dist, size]: N[]) => {
   const open = smoothstep(0.35, 0.7, vnoise3(p.div(size.mul(0.9)).add(31))).toVar()
   const q = vec3(p.x.mul(0.86).add(p.z.mul(0.5)).add(w), p.y.mul(2.7).add(p.x.mul(0.5)).add(p.z.mul(0.3)).add(w), p.z.mul(0.55).sub(p.x.mul(0.32)).sub(w)).div(size).toVar()
   const g = vec3(0).toVar(), s = float(1).toVar()
-  for (const [f, reach, amp] of [[0.42, 420, 1], [1.15, 120, 0.85], [3.9, 34, 0.55]] as const) {
+  for (const [f, reach, amp] of [[0.42, 110, 1], [1.15, 70, 0.85], [3.9, 34, 0.55]] as const) {
     const k = smoothstep(size.mul(reach), size.mul(reach * 0.35), dist).toVar()
     T.If(k.greaterThan(0.01), () => {
       const c = cell3(q.mul(f).add(f * 7)).toVar()
@@ -134,7 +134,7 @@ export class Terrain {
     const A = texture(ground.albedo), B = texture(ground.normal)
     const lay = (uvn: N, l: number) => ({ a: A.sample(uvn).depth(l), n: B.sample(uvn).depth(l) })
     const mat2r = (a: number) => T.mat2(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a))
-    const pN = T.property('vec3', 'terrN'), pR = T.property('float', 'terrR'), pA = T.property('float', 'terrA')
+    const pN = T.property('vec3', 'terrN'), pR = T.property('float', 'terrR'), pA = T.property('float', 'terrA'), pS = T.property('float', 'terrS')
     mat.colorNode = Fn(() => {
       const p = positionWorld.xz.toVar()
       const dist = cameraPosition.sub(positionWorld).length().div(U.lod).toVar()
@@ -186,7 +186,7 @@ export class Terrain {
       const tint = groundTint(p, sp, dt).toVar()
       const open = forest.oneMinus().mul(rock.oneMinus()).mul(bank.oneMinus())
       const gf = smoothstep(4, 26, dist)
-      al.assign(mix(al, tint.mul(T.dot(al, vec3(3.4)).mul(0.5).add(0.62)), open.mul(gf.mul(0.35).add(0.6))))
+      al.assign(mix(al, tint.mul(vec3(1.08, 1, 0.82)).mul(T.dot(al, vec3(3.4)).mul(0.8).add(0.5)), open.mul(gf.mul(0.18).add(0.8))))
       al.mulAssign(mix(1, mix(0.36, 1, smoothstep(24, 150, dist)), open.mul(dt.g.mul(0.9).oneMinus())))
       const mot = vnoise(p.mul(0.9)).mul(0.45).add(vnoise(p.mul(2.7)).mul(0.35)).add(vnoise(p.mul(7.3)).mul(0.2)).toVar()
       al.mulAssign(mix(vec3(1), mix(vec3(0.5, 0.56, 0.5), vec3(1.5, 1.4, 1.2), smoothstep(0.3, 0.7, mot)), open.mul(smoothstep(9, 28, dist)).mul(smoothstep(420, 120, dist).mul(0.8).add(0.2))))
@@ -215,6 +215,15 @@ export class Terrain {
       const strata = vnoise(vec2(positionWorld.y.mul(0.2).add(vnoise(p.div(38)).mul(3.5)), vnoise(p.div(130)).mul(5))), blot = vnoise(p.div(64)).mul(0.6).add(vnoise(p.div(23)).mul(0.4))
       rc.mulAssign(mix(1, smoothstep(0.3, 0.68, strata).mul(0.5).add(0.68), smoothstep(0.08, 0.3, slope)).mul(smoothstep(0.3, 0.7, blot).mul(0.42).add(0.78)))
       al.assign(mix(al, mix(al.mul(rc), vec3(0.105, 0.108, 0.062), lichen.mul(0.55)).mul(crease.mul(0.55).oneMinus()).mul(grit), rock))
+      T.If(rock.greaterThan(0.02).and(dist.greaterThan(40)), () => {
+        const fq = positionWorld.mul(vec3(0.075, 0.16, 0.075)).toVar(), fe = 0.05
+        const rel = (o: N) => vnoise3(o).mul(1).add(vnoise3(o.mul(2.9).add(11)).mul(0.42)).add(vnoise3(o.mul(8.3).add(5)).mul(0.17))
+        const r0 = rel(fq).toVar(), kf = smoothstep(60, 330, dist).toVar()
+        cg.addAssign(vec3(rel(fq.add(vec3(fe, 0, 0))).sub(r0), rel(fq.add(vec3(0, fe, 0))).sub(r0), rel(fq.add(vec3(0, 0, fe))).sub(r0)).div(fe).mul(kf.mul(0.42)))
+        const scrub = smoothstep(0.5, 0.58, vnoise(p.div(8.3)).mul(0.36).add(vnoise(p.div(3.1)).mul(0.24)).add(vnoise(p.div(37)).mul(0.44)).sub(slope.mul(0.12)).add(r0.sub(0.8).mul(-0.12)))
+        al.mulAssign(mix(1, smoothstep(0.45, 1.05, r0).mul(0.75).add(0.5), kf))
+        al.assign(mix(al, mix(vec3(0.021, 0.026, 0.011), vec3(0.062, 0.05, 0.02), vnoise(p.div(5.7))), scrub.mul(smoothstep(50, 170, dist)).mul(rock).mul(0.82)))
+      })
       const wl = tex.waterH(p)
       const shore = smoothstep(0.45, -0.05, positionWorld.y.sub(wl)).mul(inside).mul(smoothstep(-900, -800, wl))
       const wet = max(shore, U.wet.mul(0.85)).toVar()
@@ -232,10 +241,16 @@ export class Terrain {
       const ao = mix(1, nn.a, smoothstep(60, 10, dist)).mul(tex.canopyAO(vec3(p.x, 0, p.y), 0).mul(0.85).add(0.15))
       pN.assign(Nf)
       pR.assign(rough)
+      pS.assign(mix(0.22, 1, max(rock, wet.max(pud))))
       pA.assign(ao.mul(crease.mul(rock).mul(0.55).oneMinus()).mul(pud.max(shore).mul(sp.a).mul(0.8).oneMinus()))
       return vec4(al, 1)
     })()
     mat.roughnessNode = pR
+    mat.setupSpecular = () => {
+      T.specularColor.assign(vec3(pS.mul(0.04)))
+      T.specularColorBlended.assign(vec3(pS.mul(0.04)))
+      T.specularF90.assign(pS)
+    }
     mat.aoNode = pA
     mat.normalNode = normalize(cameraViewMatrix.mul(vec4(pN, 0)).xyz)
 

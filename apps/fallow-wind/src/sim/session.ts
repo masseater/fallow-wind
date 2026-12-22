@@ -14,7 +14,7 @@ import { TRACE, Traces, type Trace } from './traces.ts'
 
 export interface Goal { id: string; text: string; need: number }
 export const GOALS: Goal[] = [
-  { id: 'trail', text: '足跡をたどる', need: 6 },
+  { id: 'trail', text: '足跡を調べる', need: 6 },
   { id: 'glass', text: '双眼鏡でシカを見つける', need: 1 },
   { id: 'near', text: '気づかれずに 60 m まで近づく', need: 1 },
   { id: 'first', text: '最初の一頭を回収する', need: 1 },
@@ -183,7 +183,7 @@ export class Session {
     env.update(dt)
     P.update(dt)
     const can = W.canopy(P.x, P.z)
-    this.shade = damp(this.shade, lerp(1, 0.32, smooth(0.15, 0.75, can)), 2, dt)
+    this.shade = damp(this.shade, lerp(1, 0.16, smooth(0.15, 0.8, can)), 2, dt)
     const open = W.splat(P.x, P.z, 2)
     this.cover = damp(this.cover, clamp(0.5 * can + (P.stance ? 0.5 * (1 - open) : 0.12 * (1 - open))), 3, dt)
     A.hunter = P.hunter(this.cover, A.light() * lerp(1, 0.6, can))

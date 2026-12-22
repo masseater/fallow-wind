@@ -24,11 +24,11 @@ interface Def {
 }
 const fernGeo = (r: Rng) => {
   const m = new MeshBuilder()
-  const n = 9
+  const n = 13
   for (let k = 0; k < n; k++) {
-    const a = (k / n) * 6.28 + r.range(-0.25, 0.25), el = r.range(0.75, 1.15)
+    const a = (k / n) * 6.28 + r.range(-0.25, 0.25), el = r.range(0.55, 1.2)
     const d: V3 = [Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)]
-    cardStrip(m, [d[0] * 0.02, 0, d[2] * 0.02], d, [0, 1, 0], r.range(0.6, 0.85), 0.46, r.range(0.9, 1.5), 4, 1.6, r.next(), [0, -0.3, 0], 0.12, r.range(0.75, 1))
+    cardStrip(m, [d[0] * 0.02, 0, d[2] * 0.02], d, [0, 1, 0], r.range(0.6, 0.95), 0.42, r.range(0.9, 1.7), 6, 1.6, r.next(), [0, -0.3, 0], 0.12, r.range(0.75, 1))
   }
   return m
 }

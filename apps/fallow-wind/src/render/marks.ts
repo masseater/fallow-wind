@@ -23,7 +23,7 @@ export class Marks {
   constructor(tr: Traces, tex: WorldTextures) {
     this.traces = tr
     this.tex = tex
-    const S = 7
+    const S = 9
     const p: number[] = [], idx: number[] = []
     for (let y = 0; y <= S; y++) for (let x = 0; x <= S; x++) p.push(x / S - 0.5, 0, y / S - 0.5)
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
@@ -42,7 +42,7 @@ export class Marks {
     g.setAttribute('iB', this.b)
     g.instanceCount = 0
     const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, transparent: true, depthWrite: false }) as N
-    const vL = varying(vec2(), 'mL'), vB = varying(vec4(), 'mB'), vN = varying(vec3(), 'mN'), vP = varying(vec2(), 'mP')
+    const vL = varying(vec2(), 'mL'), vB = varying(vec4(), 'mB'), vN = varying(vec3(), 'mN'), vP = varying(vec2(), 'mP'), vR = varying(vec3(), 'mR')
     m.positionNode = Fn(() => {
       const A = attribute('iA', 'vec4'), B = attribute('iB', 'vec4')
       const q = attribute('position', 'vec3').xz.toVar()
@@ -53,6 +53,7 @@ export class Marks {
       vB.assign(B)
       vN.assign(tex.normalAt(w, 0))
       vP.assign(w)
+      vR.assign(vec3(c, s, fract(sin(A.x.mul(12.9898).add(A.y.mul(78.233))).mul(437.585))))
       const o = vec3(w.x, tex.groundH(w).add(0.006), w.y).toVar()
       const t = normalize(T.cameraPosition.sub(o))
       const r = o.add(t.mul(T.cameraPosition.sub(o).length().mul(0.004).min(0.05)))
@@ -86,30 +87,62 @@ export class Marks {
       })
       return d.add(vnoise(p.mul(330)).sub(0.5).mul(0.003))
     }).setLayout({ name: 'hoofprint', type: 'float', inputs: [{ name: 'p', type: 'vec2' }, { name: 'sp', type: 'float' }] })
-    const press = (d: N) => smoothstep(0.003, -0.008, d).mul(-2.6).add(smoothstep(0.024, 0.007, d).mul(smoothstep(-0.003, 0.006, d)).mul(1.0))
+    const DEEP = 0.03
+    const pit = (d: N) => smoothstep(0.0025, -0.0055, d)
+    const turned = (p: N, w: N, sp: N) => {
+      const k = T.select(sp.lessThan(0.5), 1, T.select(sp.lessThan(1.5), 1.95, T.select(sp.lessThan(3.5), 0.92, 0.5)))
+      const a = vnoise(w.mul(27)).sub(0.5), b = vnoise(w.mul(88)).sub(0.5)
+      return length(p.mul(vec2(1.12, 0.86))).div(k).add(a.mul(0.062)).add(b.mul(0.03))
+    }
     m.colorNode = Fn(() => {
-      const kind = vB.x, sp = vB.y, vis = vB.z, sz = vB.w
+      const kind = floor(vB.x.add(0.05)), on = fract(vB.x.add(0.05)).mul(10).floor(), sp = vB.y, vis = vB.z, sz = vB.w
       const p = vL.div(sz.max(0.01)).toVar()
       const n = vnoise(vP.mul(160)).sub(0.5).toVar(), n2 = vnoise(vP.mul(38)).sub(0.5).toVar()
       const col = vec3(0.03, 0.022, 0.014).toVar(), al = float(0).toVar(), h = float(0).toVar()
       pR.assign(0.95)
       pT.assign(vec2(0))
       T.If(kind.lessThan(0.5), () => {
-        const d = print(p, sp).toVar()
-        const aa = d.fwidth().max(0.002)
-        const inn = smoothstep(aa, aa.negate().sub(0.003), d)
-        const rim = smoothstep(0.026, 0.006, d).mul(smoothstep(aa.negate(), aa.add(0.003), d))
-        const scuff = smoothstep(0.05, 0.0, d.add(n2.mul(0.04)))
-        al.assign(max(inn.mul(0.9), max(rim.mul(0.42), scuff.mul(0.4))).mul(smoothstep(0, 0.32, vis)))
-        col.assign(mix(mix(vec3(0.04, 0.03, 0.019), vec3(0.078, 0.059, 0.038), rim), vec3(0.017, 0.012, 0.0075), inn).mul(n.mul(0.6).add(1)))
-        const e = float(0.0022), k = press(d)
-        const qx = press(print(p.add(vec2(e, 0)), sp)).sub(k).div(e), qy = press(print(p.add(vec2(0, e)), sp)).sub(k).div(e)
-        const lx = vL.dFdx(), ly = vL.dFdy(), wx = vP.dFdx(), wy = vP.dFdy()
-        const de = lx.x.mul(ly.y).sub(lx.y.mul(ly.x))
-        const iv = T.select(de.abs().greaterThan(1e-12), float(1).div(de), 0)
-        const g = vec2(qx, qy).div(sz.max(0.01))
-        const sx = g.dot(lx), sy = g.dot(ly), dw = wx.x.mul(wy.y).sub(wx.y.mul(wy.x)), iw = T.select(dw.abs().greaterThan(1e-12), float(1).div(dw), 0)
-        pT.assign(vec2(sx.mul(wy.y).sub(sy.mul(wx.y)), sy.mul(wx.x).sub(sx.mul(wy.x))).mul(iw).mul(iv.abs().greaterThan(0).select(1, 0)).clamp(-160, 160))
+        const V = normalize(vec3(T.cameraPosition.x.sub(vP.x), T.cameraPosition.y.sub(tex.groundH(vP)), T.cameraPosition.z.sub(vP.y))).toVar()
+        const local = (v: N) => vec2(v.x.mul(vR.x).add(v.z.mul(vR.y)), v.z.mul(vR.x).sub(v.x.mul(vR.y)))
+        const lean = local(V).div(V.y.max(0.3)).mul(DEEP).div(sz.max(0.01)).toVar()
+        const q = p.toVar(), t = float(0).toVar(), found = float(0).toVar()
+        for (let i = 0; i < 9; i++) {
+          const at = p.sub(lean.mul(i / 9))
+          const k = pit(print(at, sp)).toVar()
+          T.If(found.lessThan(0.5).and(k.lessThanEqual(i / 9 + 0.02)), () => {
+            found.assign(1)
+            q.assign(at)
+            t.assign(k)
+          })
+        }
+        T.If(found.lessThan(0.5), () => {
+          q.assign(p.sub(lean))
+          t.assign(1)
+        })
+        const d = print(q, sp).toVar()
+        const L = local(U.sunDir).div(U.sunDir.y.max(0.16)).mul(DEEP).div(sz.max(0.01)).toVar()
+        const dark = float(0).toVar()
+        for (const f of [0.25, 0.5, 0.8]) dark.assign(max(dark, smoothstep(0.04, 0.3, t.mul(1 - f).sub(pit(print(q.add(L.mul(t).mul(f)), sp))))))
+        const rim = smoothstep(0.022, 0.005, d).mul(smoothstep(-0.003, 0.004, d)).toVar()
+        const e = turned(p, vP, sp).toVar()
+        const soil = smoothstep(0.092, 0.055, e).toVar()
+        const crumb = vnoise(vP.mul(210)).mul(0.55).add(vnoise(vP.mul(95)).mul(0.45)).toVar()
+        const mossy = smoothstep(0.6, 0.4, on.sub(1).abs()).toVar(), stony = smoothstep(0.6, 0.4, on.sub(2).abs()).toVar()
+        const bare = soil.mul(mix(1, 0.4, mossy)).mul(mix(1, 0.55, stony))
+        al.assign(max(max(bare.mul(0.95), pit(d)), rim.mul(0.9)).mul(smoothstep(0, 0.2, vis)))
+        col.assign(mix(vec3(0.021, 0.0155, 0.008), vec3(0.08, 0.063, 0.036), crumb.mul(0.75).add(rim.mul(0.35))))
+        col.assign(mix(col, mix(vec3(0.02, 0.024, 0.009), vec3(0.06, 0.07, 0.024), crumb), mossy.mul(t.mul(0.75).oneMinus())))
+        col.assign(mix(col, vec3(0.052, 0.042, 0.027).mul(crumb.mul(0.3).add(0.85)), stony.mul(0.8)))
+        col.mulAssign(mix(1, mix(0.4, 0.13, stony), t).mul(mix(1, 0.32, dark)).mul(mix(1, 0.7, smoothstep(0.06, 0.092, e))))
+        const w = float(0.0024), high = (o: N) => {
+          const k = print(o, sp).toVar()
+          return pit(k).mul(-DEEP).add(smoothstep(0.022, 0.006, k).mul(smoothstep(-0.004, 0.005, k)).mul(0.0085))
+        }
+        const h0 = high(q).toVar()
+        const g = vec2(high(q.add(vec2(w, 0))).sub(h0), high(q.add(vec2(0, w))).sub(h0)).div(w.mul(sz.max(0.01))).clamp(-1.6, 1.6).toVar()
+        pT.assign(vec2(g.x.mul(vR.x).sub(g.y.mul(vR.y)), g.x.mul(vR.y).add(g.y.mul(vR.x))).div(0.0105))
+        h.assign(crumb.mul(soil).mul(mix(0.42, 0.06, stony)).add(soil.mul(-0.7)))
+        pR.assign(mix(0.92, 0.6, t))
       }).ElseIf(kind.lessThan(1.5), () => {
         const d = float(1).toVar()
         for (let i = 0; i < 14; i++) {
@@ -137,15 +170,26 @@ export class Marks {
         h.assign(smoothstep(0.55, 0.3, e).mul(-7).add(st.mul(0.2)))
       }).Else(() => {
         const d = float(1).toVar()
-        for (let i = 0; i < 9; i++) {
-          const a = i * 2.4 + 0.7, r = i === 0 ? 0 : 0.013 + 0.0085 * i
-          d.assign(min(d, length(p.sub(vec2(Math.cos(a) * r, Math.sin(a) * r))).sub(i === 0 ? 0.02 : 0.0085 * (1 - i * 0.075))))
+        const tn = vR.z.mul(6.283).toVar(), cs = cos(tn).toVar(), sn = sin(tn).toVar()
+        const o = vec2(p.x.mul(cs).sub(p.y.mul(sn)), p.x.mul(sn).add(p.y.mul(cs))).toVar()
+        for (let i = 0; i < 7; i++) {
+          const a = i * 2.4 + 0.7, r = i === 0 ? 0 : 0.02 + 0.017 * i
+          d.assign(min(d, length(o.sub(vec2(Math.cos(a) * r, Math.sin(a) * r)).mul(vec2(1, i % 2 ? 0.7 : 1.2))).sub(i === 0 ? 0.034 : 0.019 * (1 - i * 0.09))))
         }
-        d.addAssign(n.mul(0.011).add(n2.mul(0.01)))
-        al.assign(smoothstep(0.0015, -0.0015, d).mul(0.93))
-        col.assign(mix(vec3(0.028, 0.01, 0.006), vec3(0.115, 0.004, 0.0025), vis))
-        h.assign(smoothstep(0.001, -0.007, d).mul(0.7))
-        pR.assign(mix(0.8, 0.07, vis))
+        d.addAssign(n.mul(0.016).add(n2.mul(0.02)))
+        const far = length(p.mul(vec2(1.35, 0.8)))
+        for (const [f, big, keep] of [[17, 0.0105, 0.62], [34, 0.0058, 0.75], [61, 0.0033, 0.8]] as const) {
+          const u = vP.mul(f).toVar(), id = floor(u).toVar()
+          const r1 = fract(sin(T.dot(id, vec2(12.98, 78.2))).mul(43758.5)).toVar(), r2 = fract(r1.mul(91.7)).toVar(), r3 = fract(r1.mul(337.3)).toVar()
+          const c = fract(u).sub(0.5).sub(vec2(r2, r3).sub(0.5).mul(0.55)).div(f)
+          const rad = r3.mul(0.7).add(0.45).mul(big)
+          const on = T.step(r1, float(keep).mul(smoothstep(0.34, 0.03, far)).mul(sz.mul(0.5).add(0.5)))
+          d.assign(min(d, T.select(on.greaterThan(0.5), length(c).sub(rad), 1)))
+        }
+        al.assign(smoothstep(0.0012, -0.0012, d).mul(0.95))
+        col.assign(mix(vec3(0.026, 0.009, 0.006), vec3(0.115, 0.006, 0.0012), vis).mul(smoothstep(-0.018, 0, d).mul(0.55).add(0.45)))
+        h.assign(smoothstep(0.001, -0.005, d).mul(0.5))
+        pR.assign(mix(0.85, 0.4, vis))
       })
       pA.assign(al)
       const ux = vP.dFdx(), uy = vP.dFdy(), hx = h.dFdx(), hy = h.dFdy()
@@ -156,6 +200,12 @@ export class Marks {
     })()
     m.opacityNode = pA
     m.roughnessNode = pR
+    m.setupSpecular = () => {
+      const f = mix(0.22, 0.2, smoothstep(3.4, 3.6, vB.x)).toVar()
+      T.specularColor.assign(vec3(f.mul(0.04)))
+      T.specularColorBlended.assign(vec3(f.mul(0.04)))
+      T.specularF90.assign(f)
+    }
     m.normalNode = toView(normalize(vN.sub(vec3(pG.x, 0, pG.y).mul(0.0105))))
     m.aoNode = tex.canopyAO(vec3(vP.x, 0, vP.y), 0).mul(0.85).add(0.15)
     const me = new THREE.Mesh(g, m)
@@ -183,9 +233,11 @@ export class Marks {
     for (let i = 0; i < n; i++) {
       const t = list[i]!.t
       const k = TRACE.indexOf(t.kind)
-      const span = (k === 0 ? (t.species === 1 ? 0.34 : 0.19) : k === 1 ? 0.14 : k === 2 ? 0.9 : k === 3 ? (t.species === 1 ? 2.7 : t.species === 4 ? 0.5 : 1.7) : 0.24) * Math.max(0.55, t.size)
+      const span = (k === 0 ? (t.species === 1 ? 0.6 : t.species === 4 ? 0.17 : 0.31) : k === 1 ? 0.14 : k === 2 ? 0.9 : k === 3 ? (t.species === 1 ? 2.7 : t.species === 4 ? 0.5 : 1.7) : 0.8) * Math.max(0.55, t.size)
       A.set([t.x, t.z, t.yaw, span], i * 4)
-      B.set([k, t.species, k === 4 ? clamp(1 - this.traces.age(t) / 1.2) : clamp(this.traces.visible(t) * 1.15), k === 3 ? span : Math.max(0.55, t.size) * (k === 0 ? 1.25 : 1)], i * 4)
+      const w = this.traces.world
+      const on = k !== 0 ? 0 : w.d.detail[w.idx(t.x, t.z) * 4 + 1]! > 70 ? 0.2 : ({ moss: 0.1, gravel: 0.2, rock: 0.2 } as Record<string, number>)[w.groundAt(t.x, t.z)] ?? 0
+      B.set([k + on, t.species, k === 4 ? clamp(1 - this.traces.age(t) / 1.2) : clamp(this.traces.visible(t) * 1.15), k === 3 ? span : Math.max(0.55, t.size) * (k === 0 ? 1.25 : 1)], i * 4)
     }
     this.geo.instanceCount = n
     this.a.needsUpdate = this.b.needsUpdate = true
@@ -202,7 +254,7 @@ export class Marks {
       const blood = t.kind === 'blood'
       const vis = blood ? 1 - clamp(this.traces.age(t) / 14) : clamp(1 - this.traces.age(t) / (t.kind === 'bed' ? 30 : 9))
       const big = t.species === 1 ? 1.35 : t.species === 4 ? 0.5 : 1
-      const r = t.kind === 'bed' ? 1.05 * big : t.kind === 'browse' ? 0.7 : t.kind === 'scat' ? 0.4 : blood ? 0.42 : 0.42 * big
+      const r = t.kind === 'bed' ? 1.05 * big : t.kind === 'browse' ? 0.7 : t.kind === 'scat' ? 0.4 : blood ? 0.55 : 0.42 * big
       const c = r / TREAD_M, cx = (t.x - ox) / TREAD_M - 0.5, cz = (t.z - oz) / TREAD_M - 0.5
       const fx = Math.sin(t.yaw) * 0.5 + 0.5, fz = -Math.cos(t.yaw) * 0.5 + 0.5
       const p = (t.kind === 'bed' ? 1 : blood ? 0.3 : t.kind === 'track' ? 0.8 : 0.6) * vis * 255

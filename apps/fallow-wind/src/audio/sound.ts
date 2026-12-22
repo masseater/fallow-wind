@@ -35,7 +35,14 @@ export class Sound {
     comp.release.value = 0.22
     this.master = c.createGain()
     this.master.gain.value = 0.8
-    this.master.connect(comp).connect(c.destination)
+    const soft = c.createWaveShaper(), N = 2049
+    soft.curve = new Float32Array(N).map((_, i) => {
+      const x = (i / (N - 1)) * 2 - 1, a = Math.abs(x) * 2
+      return Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.36 * Math.tanh((a - 0.6) / 0.36))
+    })
+    const half = c.createGain()
+    half.gain.value = 0.5
+    this.master.connect(comp).connect(half).connect(soft).connect(c.destination)
     this.sfx = c.createGain()
     this.amb = c.createGain()
     this.sfx.connect(this.master)
@@ -377,7 +384,7 @@ export class Sound {
       if (kind === 'bark') for (let i = 0; i < 2; i++) this.voice(o, 0.1 + i * 0.34, 0.14, 420, 260, 1, [[800, 2, 1], [1700, 3, 0.8]], 'sawtooth', 0, 0.006)
     } else if (kind === 'howl') {
       const f = 330 * p * R.range(0.92, 1.12), T = R.range(3.4, 5.2)
-      for (const [m, a] of [[1, 0.5], [2, 0.2], [3, 0.09], [4, 0.03]] as const) {
+      for (const [m, a] of [[1, 0.13], [2, 0.055], [3, 0.026], [4, 0.009]] as const) {
         const s = this.c.createOscillator(), g = this.c.createGain(), l = this.c.createOscillator(), lg = this.c.createGain()
         const t = o.t
         s.frequency.setValueAtTime(f * 0.62 * m, t)

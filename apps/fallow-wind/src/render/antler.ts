@@ -27,7 +27,8 @@ const deer = (i: Indiv, side: number): Cone[] => {
   for (let k = 0; k < N; k++) o.push({ a: p[k]!, b: p[k + 1]!, ra: thick * lerp(1.15, 0.3, k / N), rb: thick * lerp(1.15, 0.3, (k + 1) / N), k: 0.012 })
   o.push({ a: mad(base, [0, 1, 0], -0.03), b: base, ra: 0.018, rb: 0.017, k: 0.012 }, { a: base, b: mad(base, [0.002, 0.012, 0], 1), ra: 0.0235, rb: 0.02, k: 0.006 })
   const n = an.points / 2 - 1
-  if (n >= 1) o.push({ a: p[1]!, b: mad(p[1]!, nrm([0.15, 0.8, -0.35]), L * r.range(0.1, 0.17)), ra: thick * 0.7, rb: 0.0032, k: 0.014 })
+  if (n === 1) o.push({ a: p[4]!, b: mad(p[4]!, nrm([0.1, 1, 0.35]), L * r.range(0.26, 0.36)), ra: thick * 0.7, rb: 0.0028, k: 0.016 })
+  else if (n > 1) o.push({ a: p[1]!, b: mad(p[1]!, nrm([0.15, 0.8, -0.35]), L * r.range(0.1, 0.17)), ra: thick * 0.7, rb: 0.0032, k: 0.014 })
   for (let q = 1; q < n; q++) {
     const t = 0.3 + (0.5 * (q - 1)) / Math.max(1, n - 1)
     const k = t * N, i0 = Math.floor(k), f = k - i0
@@ -59,12 +60,12 @@ const moose = (i: Indiv, side: number): Cone[] => {
     const a = lerp(-0.62, 1.5, t)
     const reach = L * (0.5 + 0.26 * Math.sin(Math.PI * (0.25 + 0.62 * t)))
     const d = nrm([Math.cos(a * 0.75) * 0.82, 0.42 + 0.22 * Math.sin(a), Math.sin(a)])
-    const mid = mad(root, d, reach * 0.5)
-    const e = mad(mid, nrm([d[0] * 0.8, d[1] + 0.42, d[2]]), reach * 0.42)
-    o.push({ a: root, b: mid, ra: 0.022, rb: 0.017, k: 0.085 }, { a: mid, b: e, ra: 0.017, rb: 0.0125, k: 0.07 })
+    const mid = mad(root, d, reach * 0.58)
+    const e = mad(mid, nrm([d[0] * 0.8, d[1] + 0.42, d[2]]), reach * 0.3)
+    o.push({ a: root, b: mid, ra: 0.024, rb: 0.021, k: 0.1 }, { a: mid, b: e, ra: 0.021, rb: 0.015, k: 0.1 })
     if (q % 2 === 0 || r.next() < 0.6) {
-      const g = nrm([d[0] * 0.7, d[1] + 0.8, d[2] * 0.95]), h = L * r.range(0.1, 0.22), m = mad(e, g, h * 0.5)
-      o.push({ a: mad(mid, d, reach * 0.16), b: m, ra: 0.016, rb: 0.0115, k: 0.05 }, { a: m, b: mad(m, nrm([g[0] * 0.8, g[1] + 0.3, g[2]]), h * 0.5), ra: 0.0115, rb: 0.0035, k: 0.004 })
+      const g = nrm([d[0] * 0.7, d[1] + 0.8, d[2] * 0.95]), h = L * r.range(0.12, 0.24), m = mad(e, g, h * 0.45)
+      o.push({ a: mad(mid, d, reach * 0.16), b: m, ra: 0.021, rb: 0.0115, k: 0.06 }, { a: m, b: mad(m, nrm([g[0] * 0.8, g[1] + 0.35, g[2]]), h * 0.7), ra: 0.0125, rb: 0.0012, k: 0.02 })
     }
   }
   return o
@@ -103,7 +104,7 @@ export const buildAntlers = (i: Indiv): Flesh => {
 export const extras = (sid: number, male: boolean, detail: number): Flesh => {
   const j = SPECIES[sid]!.j
   const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [], si: number[] = []
-  const eye: [V, number] = sid === 0 ? [[0.0455, 1.178, -0.7755], 0.0158] : sid === 1 ? [[0.0855, 1.885, -1.352], 0.0215] : sid === 2 ? [[0.0655, 0.635, -0.7535], 0.0115] : sid === 3 ? [[0.0355, 0.807, -0.7005], 0.0108] : [[0.0215, 0.306, -0.2075], 0.0074]
+  const eye: [V, number] = sid === 0 ? [[0.0455, 1.178, -0.7755], 0.0158] : sid === 1 ? [[0.0855, 1.885, -1.352], 0.0215] : sid === 2 ? [[0.0655, 0.635, -0.7535], 0.0115] : sid === 3 ? [[0.0372, 0.8085, -0.7025], 0.0142] : [[0.0215, 0.306, -0.2075], 0.0074]
   const N = detail === 0 ? 12 : detail === 1 ? 7 : 4
   const iris: V = sid === 3 ? [0.36, 0.2, 0.045] : sid === 4 ? [0.18, 0.09, 0.03] : [0.028, 0.015, 0.009]
   const fw = nrm(sid === 3 ? [0.62, 0.1, -0.78] : [0.93, 0.06, -0.36])
@@ -184,8 +185,8 @@ export const extras = (sid: number, male: boolean, detail: number): Flesh => {
   if (sid === 2 && detail < 2) {
     const L = male ? 0.075 : 0.032
     for (const s of [1, -1]) {
-      cone([0.043 * s, 0.452, -0.9], [0.62 * s, 0.9, -0.25], L * 1.35, 0.0105, 1, 0.8, [0.55, 0.47, 0.34], 7, 6, 1, s * 0)
-      cone([0.05 * s, 0.476, -0.88], [0.8 * s, 0.5, -0.1], L * 0.6, 0.0095, 1, 0.8, [0.5, 0.42, 0.3], 6, 6)
+      cone([0.036 * s, 0.446, -0.896], [0.95 * s, 0.42, -0.3], L * 1.25, 0.0125, 1, 0.8, [0.55, 0.47, 0.34], 7, 8, 1, 0.6)
+      cone([0.04 * s, 0.476, -0.868], [0.95 * s, 0.25, -0.15], L * 0.75, 0.012, 1, 0.8, [0.5, 0.42, 0.3], 6, 8, 1, 0.55)
     }
   }
   const n = pos.length / 3

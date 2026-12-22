@@ -6,7 +6,7 @@ await p.waitForFunction('window.ready || document.querySelector("#msg")', null, 
 await p.evaluate(() => { document.querySelector('#load')?.remove(); fw.game.fresh(); const S = fw.game.s; S.player.place(50, -40, 0.6); S.env.time = 9.5; S.env.snap?.(); fw.game.snap() })
 const S = {
   rifle: { down: ['rifle'], n: 60, then: [] }, scope: { down: ['aim'], n: 70 }, bolt: { down: ['rifle'], fire: true },
-  bow: { down: ['bow'], n: 150, then: [] }, draw: { down: ['bow'], pre: 150, then: ['aim'], n: 110 }, prints: { track: true }, blood: { track: 'blood' },
+  bow: { down: ['bow'], n: 150, then: [] }, draw: { down: ['bow'], pre: 150, then: ['aim'], n: 110 }, prints: { track: true }, mud: { track: true, mud: true }, moss: { track: true, mud: true, g: "moss" }, blood: { track: 'blood' },
   target: { prey: 55 }, targetbow: { prey: 26, bow: true }, glass: { prey: 120, glass: true }, flee: { prey: 45, flee: true }, wound: { prey: 60, wound: true }, night: { time: 21.5 }, dusk: { time: 18.6 },
 }
 for (const k of (process.argv[2] ?? 'rifle,bow,draw').split(',')) {
@@ -59,7 +59,7 @@ for (const k of (process.argv[2] ?? 'rifle,bow,draw').split(',')) {
       if (!s.wound) at()
       if (s.prey) window.dbg = { id: a.id, lv: a.level, ax: a.x, az: a.z, rx: a.rig.x, ry: a.rig.y, rz: a.rig.z, gy: q.world.heightAt(a.x, a.z), k: a.rig.k, px: P.x, pz: P.z, eye: P.eyeY, yaw: P.yaw, pitch: P.pitch, s: q.sighted(a), act: a.rig.act, dead: a.dead, n: g.herd.body.flat().map((b) => b.n) }
     } else if (s.track) {
-      const val = (t) => q.traces.visible(t) - q.world.splat(t.x, t.z, 3) * (s.reed ? -1 : 1)
+      const val = (t) => q.traces.visible(t) - q.world.splat(t.x, t.z, 3) * (s.reed ? -1 : 1) - Math.abs(q.world.canopy(t.x, t.z) - 0.25) * (s.mud ? 0 : 1) + (s.mud && q.world.groundAt(t.x, t.z) === (s.g ?? "mud") ? 1 : 0)
       let b = null
       for (const t of q.traces.list.values()) if (t.kind === (s.track === true ? 'track' : s.track) && t.species === 0 && q.animals.list.every((a) => Math.hypot(a.x - t.x, a.z - t.z) > 18) && (!b || val(t) > val(b))) b = t
       if (b) { P.place(b.x - Math.sin(b.yaw) * 1.1, b.z + Math.cos(b.yaw) * 1.1, b.yaw); P.pitch = -0.85; q.env.time = 10; q.env.snap?.(); g.snap(); step([], 20) }

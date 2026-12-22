@@ -333,19 +333,19 @@ const bakeCards = async (b: Baker, r: Rng) => {
   {
     const cs = [srgb(146, 112, 48), srgb(120, 116, 48), srgb(168, 124, 58)]
     fern.tube([[0, 0, 0.5], [0, 0.02, 0], [0, 0, -0.48]], [0.006, 0.004, 0.001], 5, () => srgb(110, 84, 48))
-    for (let k = 0; k < 36; k++) {
-      const t = k / 36
-      const L = 0.34 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.18 + t * 0.84)), 0.9) * r.range(0.9, 1.05) + 0.01
+    for (let k = 0; k < 21; k++) {
+      const t = k / 21
+      const L = 0.34 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.26 + t * 0.76)), 0.85) * r.range(0.9, 1.05) + 0.01
       for (const sg of [-1, 1]) {
         const d = norm([sg, r.range(-0.1, 0.1), -0.42])
         const o: V3 = [0, 0.01, 0.42 - t * 0.9]
         const c = r.pick(cs), g = r.range(0.75, 1.15)
-        const m = Math.max(3, Math.round(L * 46))
+        const m = Math.max(3, Math.round(L * 58))
         for (let q = 0; q < m; q++) {
           const u = (q + 0.5) / m
           for (const s2 of [-1, 1]) {
             const e = norm(add(d, [0, 0, s2], 1.3))
-            fern.leaf(add(o, d, L * u), e, [0, 1, 0], 0.052 * (1.05 - u) + 0.006, 0.0085 * (1.1 - u * 0.6), [c[0] * g, c[1] * g, c[2] * g], 0.3, 0.7)
+            fern.leaf(add(o, d, L * u), e, [0, 1, 0], 0.03 * (1.05 - u) + 0.005, 0.0062 * (1.1 - u * 0.6), [c[0] * g, c[1] * g, c[2] * g], 0.3, 0.7)
           }
         }
       }
@@ -954,7 +954,7 @@ export class Grass {
       const cap = U.eye.y.sub(y).sub(0.16).max(0.1)
       hgt.assign(mix(hgt, hgt.min(cap), U.part.mul(smoothstep(30, 14, d.mul(U.lod)))))
       const ray = root.sub(U.eye.xz).length().toVar()
-      const lane = smoothstep(0.05, 0.022, root.sub(U.eye.xz).div(ray.max(0.01)).sub(normalize(U.fwd.xz)).length()).mul(U.part).mul(smoothstep(8, 16, ray)).mul(smoothstep(170, 130, ray))
+      const lane = smoothstep(B.y.mul(0.09).add(0.035), 0.008, root.sub(U.eye.xz).div(ray.max(0.01)).sub(normalize(U.fwd.xz)).length()).mul(U.part).mul(smoothstep(8, 16, ray)).mul(smoothstep(170, 130, ray))
       const low = U.eye.y.add(U.fwd.y.div(U.fwd.xz.length().max(0.1)).mul(ray)).sub(y).sub(0.42).max(0.16)
       hgt.assign(mix(hgt, hgt.min(low), lane))
       hgt.mulAssign(show)

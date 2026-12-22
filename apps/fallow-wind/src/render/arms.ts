@@ -24,7 +24,7 @@ const bumped = (h: (p: N, mk: N) => N, q: N, mk: N) => {
 }
 type Mat = 'wood' | 'steel' | 'black' | 'leather' | 'wool' | 'rubber' | 'brass' | 'fletch' | 'limb' | 'glass'
 const material = (k: Mat) => {
-  const m = new THREE.MeshStandardNodeMaterial({ metalness: k === 'steel' ? 0.75 : k === 'brass' ? 0.8 : 0, side: k === 'fletch' ? THREE.DoubleSide : THREE.FrontSide }) as N
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: k === 'steel' ? 0.3 : k === 'brass' ? 0.8 : 0, side: k === 'fletch' ? THREE.DoubleSide : THREE.FrontSide }) as N
   const p = positionGeometry
   if (k === 'wood' || k === 'limb') {
     const w = n3(p.mul(vec3(40, 40, 5)))
@@ -38,7 +38,7 @@ const material = (k: Mat) => {
     m.roughnessNode = pore.mul(0.16).add(0.38)
   } else if (k === 'steel') {
     const w = n3(p.mul(vec3(600, 600, 40)))
-    m.colorNode = vec3(0.055, 0.058, 0.064).mul(w.mul(0.3).add(0.85))
+    m.colorNode = vec3(0.036, 0.0355, 0.035).mul(w.mul(0.3).add(0.85))
     m.roughnessNode = w.mul(0.12).add(0.32)
   } else if (k === 'black') {
     m.colorNode = vec3(0.016, 0.0165, 0.017).mul(n3(p.mul(500)).mul(0.4).add(0.8))
@@ -59,14 +59,14 @@ const material = (k: Mat) => {
     m.normalNode = bumped((q, k) => n3(q.mul(260)).mul(0.5).add(n3(q.mul(900)).mul(0.16)).sub(foldOf(q, k).mul(0.9)).sub(seamOf(k).mul(1.3)).add(stitchOf(k).mul(0.5)).mul(0.0005), p, mk)
   } else if (k === 'wool') {
     const wv = sin(p.x.add(p.z).mul(1500)).mul(sin(p.y.add(p.z.mul(0.3)).mul(1500))).mul(smoothstep(1.4, 0.35, p.y.mul(1500).fwidth().max(p.z.mul(1500).fwidth()))).mul(0.5).add(0.5)
-    const b = smoothstep(0.42, 0.56, n3(p.mul(24)).mul(0.75).add(n3(p.mul(70)).mul(0.25)))
+    const b = smoothstep(0.475, 0.505, n3(p.mul(24)).mul(0.7).add(n3(p.mul(70)).mul(0.3)))
     const crumple = (q: N) => n3(q.mul(vec3(52, 34, 20)).add(n3(q.mul(15)).mul(3))).sub(0.5).abs().mul(2).oneMinus().pow(3).add(n3(q.mul(vec3(110, 70, 42))).mul(0.3))
     const occ = smoothstep(0.35, 0.95, T.attribute('mark', 'vec4').x)
     m.aoNode = occ
     m.colorNode = mix(vec3(0.034, 0.038, 0.023), vec3(0.074, 0.076, 0.045), b).mul(wv.mul(0.5).add(0.68)).mul(occ.mul(0.65).add(0.35))
     m.roughnessNode = float(0.96)
     m.colorNode = m.colorNode.mul(crumple(p).mul(0.4).add(0.72))
-    m.normalNode = bumped((q) => crumple(q).mul(0.0017), p, T.attribute('mark', 'vec4'))
+    m.normalNode = bumped((q) => crumple(q).mul(0.0011), p, T.attribute('mark', 'vec4'))
   } else if (k === 'glass') {
     const e = p.xy.length().div(0.02)
     m.colorNode = vec3(0.004, 0.006, 0.01)

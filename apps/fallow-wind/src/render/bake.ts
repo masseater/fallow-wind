@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Rng, clamp } from '../core/math.ts'
 import { GT } from '../world/groundtex.ts'
-import { MeshBuilder, srgb, type V3 } from './geom.ts'
+import { MeshBuilder, norm, srgb, type V3 } from './geom.ts'
 import { T, type N } from './tsl.ts'
 
 const { mrt, vec4, attribute, normalWorld, positionWorld, frontFacing, select, uniform } = T
@@ -212,7 +212,8 @@ export const bakeGround = async (b: Baker, base: Float32Array[], seed: number) =
         const c = jitter(r, srgb(104, 84, 66))
         m.tube(p, [0.004, 0.0035, 0.003, 0.0015], 5, () => c)
       })
-      scatter(m, r, 430, (x, z) => m.leaf([x, r.range(0.02, 0.055), z], lying(r, 0.1), [0, 1, 0], r.range(0.03, 0.05), r.range(0.011, 0.017), jitter(r, r.pick(LITTER)), r.range(-0.4, 0.5), 0.75))
+      scatter(m, r, 900, (x, z) => m.leaf([x, r.range(0.012, 0.045), z], lying(r, 0.25), norm([r.range(-0.5, 0.5), 1, r.range(-0.5, 0.5)]), r.range(0.02, 0.052), r.range(0.008, 0.018), jitter(r, r.pick([srgb(98, 68, 44), srgb(80, 58, 42), srgb(118, 82, 48), srgb(134, 96, 58)]), 0.35), r.range(-0.7, 0.7), 0.75))
+      scatter(m, r, 150, (x, z) => m.leaf([x, r.range(0.045, 0.06), z], lying(r, 0.2), norm([r.range(-0.3, 0.3), 1, r.range(-0.3, 0.3)]), r.range(0.024, 0.05), r.range(0.01, 0.017), jitter(r, r.pick(LITTER), 0.35), r.range(-0.5, 0.6), 0.75))
       scatter(m, r, 9, (x, z) => {
         const c = srgb(98, 68, 44)
         for (let k = 0; k < 60; k++) {
@@ -234,7 +235,16 @@ export const bakeGround = async (b: Baker, base: Float32Array[], seed: number) =
       })
     },
     (m) => {
-      scatter(m, r, 190, (x, z) => m.leaf([x, 0.075, z], lying(r, 0.1), [0, 1, 0], r.range(0.03, 0.05), r.range(0.011, 0.018), jitter(r, r.pick(LITTER)), r.range(-0.3, 0.5), 0.75))
+      const g = [srgb(84, 92, 38), srgb(66, 80, 32), srgb(104, 106, 46), srgb(54, 66, 28), srgb(98, 88, 42)]
+      scatter(m, r, 4200, (x, z) => {
+        const a = r.next() * 6.283, cx = Math.cos(a), cz = Math.sin(a), l = r.range(0.022, 0.05), y = r.range(0.02, 0.06), c = r.pick(g)
+        for (let k = 0; k < 10; k++) {
+          const t = k / 10, w = l * 0.26 * Math.sin(Math.PI * (0.2 + t * 0.78))
+          for (const sg of [-1, 1]) m.needle([x + cx * l * t, y + 0.012 * Math.sin(Math.PI * t), z + cz * l * t], norm([cx * 0.75 - cz * sg, 0.12, cz * 0.75 + cx * sg]), w, 0.0009, jitter(r, c, 0.4))
+        }
+      })
+      scatter(m, r, 330, (x, z) => m.leaf([x, 0.07, z], lying(r, 0.25), norm([r.range(-0.5, 0.5), 1, r.range(-0.5, 0.5)]), r.range(0.022, 0.05), r.range(0.008, 0.017), jitter(r, r.pick([srgb(96, 66, 42), srgb(82, 58, 40), srgb(118, 82, 46)])), r.range(-0.6, 0.6), 0.75))
+      scatter(m, r, 90, (x, z) => m.leaf([x, 0.075, z], lying(r, 0.1), [0, 1, 0], r.range(0.03, 0.05), r.range(0.011, 0.018), jitter(r, r.pick(LITTER)), r.range(-0.3, 0.5), 0.75))
       scatter(m, r, 1800, (x, z) => m.needle([x, r.range(0.05, 0.075), z], lying(r, 0.1), r.range(0.012, 0.022), 0.0009, jitter(r, srgb(150, 104, 60))))
       scatter(m, r, 260, (x, z) => {
         const c = jitter(r, srgb(86, 116, 44))

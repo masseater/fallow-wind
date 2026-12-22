@@ -29,7 +29,7 @@ import type { World } from './world/world.ts'
 
 type State = 'title' | 'play' | 'pause' | 'harvest' | 'bench'
 const STEP = 1 / 60
-interface Bench { t: number; frames: number[]; gpu: number[]; path: [number, number][]; back: string; auto: boolean; look: number }
+interface Bench { t: number; frames: number[]; gpu: number[]; path: [number, number][]; back: string; auto: boolean; look: number; last: number }
 export interface BenchResult { average: number; low: number; gpuAverage: number; gpuWorst: number; width: number; height: number; adapter: string; quality: string; frames: number; software: boolean }
 
 export class Game {
@@ -223,7 +223,6 @@ export class Game {
         this.play()
       } },
       { label: '設定', act: () => this.settings('pause') },
-      { label: '不具合の記録をコピー', sub: 'F8 でもできる', act: () => this.copyLog((document.activeElement as HTMLElement | null) ?? undefined) },
       { label: 'セーブしてタイトルへ', act: () => {
         this.write()
         this.title()
@@ -314,7 +313,8 @@ export class Game {
       slide('音量', 'volume', 0, 1, 0.02, (v) => `${Math.round(v * 100)}%`),
       h('div', { class: 'acts' },
         h('button', { onclick: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}) }, '全画面'),
-        h('button', { id: 'bench', onclick: () => this.startBench() }, '性能を測る')),
+        h('button', { id: 'bench', onclick: () => this.startBench() }, '性能を測る'),
+        h('button', { title: 'F8 でもできる', onclick: (e: Event) => this.copyLog(e.currentTarget as HTMLElement) }, '不具合の記録をコピー')),
       h('h2', {}, '操作'),
       h('div', { class: 'keys' }, h('b', {}, ''), h('b', {}, 'キーボードとマウス'), h('b', {}, 'ゲームパッド'), ...keys.flatMap(([k, t]) => [h('b', {}, t), h('span', {}, GLYPH[k][0]), h('span', {}, GLYPH[k][1])])))))
     this.ui.show('settings')
@@ -379,6 +379,7 @@ export class Game {
       h('h1', {}, s.jp), h('p', { class: 'sub' }, `${r.male ? '雄' : '雌'}、${r.when}`),
       h('dl', {}, ...rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
       h('div', { class: 'sum' }, h('span', {}, '評価'), h('b', {}, String(r.score))),
+      r.parts ? h('p', { class: 'sub' }, `当たり所 ${r.parts[0]}、${r.antler ? '角と体格' : '体格'} ${r.parts[1]}、距離 ${r.parts[2]}`) : null,
       this.ui.menu([{ label: '続ける', act: () => this.leave() }]))))
     this.ui.show('harvest')
     const m = this.flesh.get(`${r.species}${r.male ? 'm' : 'f'}`) ?? this.flesh.get(`${r.species}m`)!
@@ -426,7 +427,7 @@ export class Game {
     S.player.place(p0[0], p0[1], Math.atan2(p1[0] - p0[0], -(p1[1] - p0[1])))
     this.snap()
     this.camY = S.player.y
-    this.bench = { t: -4, frames: [], gpu: [], path: path.slice(1), back, auto: this.set.auto, look: 0 }
+    this.bench = { t: -4, frames: [], gpu: [], path: path.slice(1), back, auto: this.set.auto, look: 0, last: 0 }
     this.slow = 1
     this.set.auto = false
     this.apply()
@@ -586,7 +587,7 @@ export class Game {
     V.setFov(P.fov)
     const scoped = P.scope > 0.3, glass = P.glass > 0.55
     sky.uScope.value = glass ? 2 : scoped ? 1 : 0
-    sky.uScopeShift.value.set(-P.turn[0] * 0.12, P.turn[1] * 0.12 - P.recoil * 0.2)
+    sky.uScopeShift.value.set(clamp(-P.turn[0] * 0.09, -0.045, 0.045), clamp(P.turn[1] * 0.09, -0.045, 0.045) - P.recoil * 0.16)
     sky.uBlur.value = Math.max(scoped ? 0 : smooth(0.05, 0.3, P.scope), glass ? smooth(0.95, 0.56, P.glass) : 0, scoped ? smooth(0.7, 0.3, P.scope) : 0)
     sky.uFocus.value = damp(sky.uFocus.value as number, P.holding ? 0.8 : 0, 4, dt)
     this.shade = damp(this.shade, this.s.shade, 3, dt)
@@ -652,11 +653,11 @@ export class Game {
     else if (this.state === 'play' && this.set.auto) this.adapt(dt)
   }
   private clock(dt: number) {
-    const b = this.bench!
-    b.t += dt
+    const b = this.bench!, t = performance.now(), took = b.last ? t - b.last : dt * 1000
+    b.last = t
+    b.t += took / 1000
     if (b.t < 0) return
-    b.frames.push(dt * 1000)
-    const t = performance.now()
+    b.frames.push(took)
     void (this.view.r.backend as unknown as { device: GPUDevice }).device.queue.onSubmittedWorkDone().then(() => b.gpu.push(performance.now() - t))
     if (b.t > 60 || Math.hypot(b.path.at(-1)![0] - this.s.player.x, b.path.at(-1)![1] - this.s.player.z) < 10) void this.endBench()
   }

@@ -422,12 +422,12 @@ export class Rig {
     hp = lerp(hp, this.act === 'sleep' ? 0.35 : -0.15 - 0.2 * this.neck, lying)
     if (dead > 0) {
       const f = smooth(0.1, 0.9, dead)
-      n1 = lerp(n1, 0.02, f)
-      n2 = lerp(n2, 0.16, f)
+      n1 = lerp(n1, -0.22, f)
+      n2 = lerp(n2, 0.02, f)
       hp = lerp(hp, 0.3, f)
     }
     let ly = (L.yaw * (1 - hd) - bend * 0.7) * (1 - dead)
-    const headR = Math.hypot(j.muzzle[1] - j.head[1], j.muzzle[2] - j.head[2]) * 0.3
+    const headR = Math.hypot(j.muzzle[1] - j.head[1], j.muzzle[2] - j.head[2]) * (this.death > 0 ? 0.2 : 0.3)
     const seek = (lo: number, hi: number, set: (q: number) => void) => {
       const at = (q: number) => {
         set(q)
@@ -467,11 +467,12 @@ export class Rig {
     from(5, 6, mul(rotY(-ly * 0.43 - droop * 0.8), rotX(hp)))
     const jaw = this.act === 'graze' || (this.act === 'lie' && s.id < 2) ? 0.06 + 0.06 * Math.sin(this.chew * 6.5) : this.act === 'howl' ? 0.4 : dead > 0.5 ? 0.12 : 0
     from(6, 7, rotX(-jaw))
+    const back = s.id === 4 ? 1.05 * mv * smooth(s.gait.walk, s.gait.run * 0.7, this.speed) : 0.35 * this.gaitW[2]! * mv
     for (const i of [0, 1]) {
       const sd = i ? -1 : 1
       const e = this.ears[i]!
       const flick = Math.max(0, Math.sin(this.t * 2.1 + i * 2 + s.id) - 0.96) * 14 * (dead > 0 ? 0 : 1)
-      from(6, 8 + i, mul(rotY(sd * (e * 1.5 + flick * 0.6)), rotZ(sd * -(0.12 + e * 0.45))))
+      from(6, 8 + i, mul(rotY(sd * (e * 1.5 + flick * 0.6)), mul(rotX(back + (dead > 0.5 && s.id === 4 ? 0.7 : 0)), rotZ(sd * -(0.12 + e * 0.45)))))
     }
   }
 
@@ -511,11 +512,11 @@ export class Rig {
       if (dead > 0) {
         const t = smooth(0.05, 0.75, dead)
         const low = l.side !== this.deathSide
-        const f = bodyFoot([l.hoof[0] * (low ? 1 : 0.7), l.hoof[1] + s.j.fem[1] * (l.front ? (low ? 0.02 : 0.05) : (low ? 0.05 : 0.03)), l.hoof[2] + (l.front ? (low ? -0.24 : -0.08) : (low ? 0.1 : 0.24)) * s.j.fem[1]])
+        const f = bodyFoot([l.hoof[0] * (low ? 1 : 0.7), l.hoof[1] + s.j.fem[1] * (l.front ? (low ? 0.06 : 0.02) : (low ? 0.02 : 0.05)), l.hoof[2] + (l.front ? (low ? -0.46 : -0.3) : (low ? 0.26 : 0.42)) * s.j.fem[1]])
         const gy = G.h(f[0], f[2]) + (low ? 0.02 : 0.05) * k
         const y2 = lerp(foot[1] + Math.sin(t * Math.PI) * 0.22 * k * (low ? 0.4 : 1), gy, t)
         foot = [lerp(foot[0], f[0], t), Math.max(y2, G.h(foot[0], foot[2])), lerp(foot[2], f[2], t)]
-        pitchHoof = lerp(pitchHoof, 0.5, t)
+        pitchHoof = lerp(pitchHoof, low ? 0.75 : 0.95, t)
       }
       let top: V, sideV: V = side0
       if (l.front) {
@@ -553,7 +554,7 @@ export class Rig {
         D = len(dv)
       }
       const swingFold = l.front && !l.planted ? Math.sin(Math.PI * clamp(l.t * 1.12)) * (0.55 + 0.75 * this.gaitW[2]! + 0.3 * this.gaitW[1]!) * smooth(0, 0.6, this.speed) : 0
-      const carpus = l.front ? 0.03 + swingFold + fold * 2.45 + (dead > 0 ? 0.14 * dead : 0) : 0
+      const carpus = l.front ? 0.03 + swingFold + fold * 2.45 + (dead > 0 ? 0.3 * dead : 0) : 0
       const u = nrm(dv)
       sideV = nrm(cross(u, cross(sideV, u)))
       const f2 = nrm(cross(sideV, u))
