@@ -387,6 +387,8 @@ export class Sky {
       const ct = mix(g, g.mul(g).mul(float(3).sub(g.mul(2))), 0.75)
       const l2 = dot(ct, vec3(0.2126, 0.7152, 0.0722))
       const out = mix(vec3(l2), ct, mix(0.62, 1.2, smoothstep(0.015, 0.2, l2))).toVar()
+      const top = max(out.r, out.g).mul(1.12)
+      out.b.assign(mix(out.b, out.b.sub(top).max(0).mul(0.25).add(T.min(out.b, top)), smoothstep(0.42, 0.24, l2).mul(this.uNight.oneMinus())))
       const w = mix(vec3(0.985, 1.0, 1.025), vec3(1.02, 1.0, 0.972), smoothstep(0.1, 0.75, l2))
       out.mulAssign(w)
       const vig = smoothstep(1.25, 0.35, r)

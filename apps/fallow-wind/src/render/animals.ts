@@ -225,7 +225,7 @@ export class Herd {
       const isFur = kind.lessThan(0.5)
       const c = vC.rgb.toVar()
       const st = streak.toVar(), cl = clump.toVar()
-      const f = st.sub(0.5).mul(smoothstep(30, 3, dist)).mul(0.75).add(cl.sub(0.5).mul(sid === 2 ? 0.34 : 0.2)).add(1)
+      const f = st.sub(0.5).mul(smoothstep(30, 3, dist)).mul(0.75).add(cl.sub(0.5).mul(sid === 2 ? 0.6 : sid === 3 ? 0.36 : 0.2)).add(1)
       const tone = vI.y
       c.assign(T.select(isFur, c.mul(f).mul(vec3(tone.mul(0.16).add(1), tone.mul(0.11).add(1), tone.mul(0.04).add(1))), T.select(kind.greaterThan(2.5), c.mul(st.mul(0.5).add(0.75)), c)))
       c.assign(mix(c, vC.rgb.mul(0).add(vec3(0.1, 0.075, 0.05)), T.select(kind.greaterThan(1.5).and(kind.lessThan(2.5)), vI.z, 0)))

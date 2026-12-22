@@ -6,7 +6,7 @@ import { MeshBuilder, type V3 } from './geom.ts'
 import { U } from './shared.ts'
 import { T, type N } from './tsl.ts'
 
-const { Fn, float, vec3, mix, smoothstep, positionGeometry, fract, floor, dot, sin } = T
+const { Fn, float, vec3, mix, smoothstep, max, positionGeometry, fract, floor, dot, sin } = T
 
 const h3 = Fn(([p]: N[]) => fract(sin(dot(p, vec3(127.1, 311.7, 74.7))).mul(43758.5453)))
 const n3 = Fn(([p]: N[]) => {
@@ -22,13 +22,14 @@ const bumped = (h: (p: N, mk: N) => N, q: N, mk: N) => {
   const h0 = h(q, mk), gx = h(q.add(q.dFdx()), mk.add(mk.dFdx())).sub(h0), gy = h(q.add(q.dFdy()), mk.add(mk.dFdy())).sub(h0)
   return det.abs().mul(n).sub(r1.mul(gx).add(r2.mul(gy)).mul(det.sign())).normalize()
 }
-type Mat = 'wood' | 'steel' | 'black' | 'leather' | 'wool' | 'rubber' | 'brass' | 'fletch' | 'limb' | 'glass'
+type Mat = 'wood' | 'steel' | 'black' | 'leather' | 'wool' | 'rubber' | 'brass' | 'fletch' | 'limb' | 'riser' | 'glass'
 const material = (k: Mat) => {
   const m = new THREE.MeshStandardNodeMaterial({ metalness: k === 'steel' ? 0.3 : k === 'brass' ? 0.8 : 0, side: k === 'fletch' ? THREE.DoubleSide : THREE.FrontSide }) as N
   const p = positionGeometry
-  if (k === 'wood' || k === 'limb') {
+  if (k === 'wood' || k === 'limb' || k === 'riser') {
+    const p = k === 'wood' ? positionGeometry : positionGeometry.xzy
     const w = n3(p.mul(vec3(40, 40, 5)))
-    const g = sin(p.y.mul(240).add(p.x.mul(180)).add(w.mul(7)).add(p.z.mul(9))).mul(0.5).add(0.5)
+    const g = sin(p.y.mul(k === 'wood' ? 240 : 420).add(p.x.mul(180)).add(w.mul(k === 'wood' ? 7 : 4)).add(p.z.mul(9))).mul(0.5).add(0.5)
     const pore = n3(p.mul(vec3(900, 900, 60)))
     m.colorNode = mix(vec3(0.07, 0.031, 0.013), vec3(0.17, 0.082, 0.034), g.mul(0.65).add(w.mul(0.35))).mul(pore.mul(0.4).add(0.75)).mul(1.35)
     if (k === 'limb') {
@@ -59,14 +60,15 @@ const material = (k: Mat) => {
     m.normalNode = bumped((q, k) => n3(q.mul(260)).mul(0.5).add(n3(q.mul(900)).mul(0.16)).sub(foldOf(q, k).mul(0.9)).sub(seamOf(k).mul(1.3)).add(stitchOf(k).mul(0.5)).mul(0.0005), p, mk)
   } else if (k === 'wool') {
     const wv = sin(p.x.add(p.z).mul(1500)).mul(sin(p.y.add(p.z.mul(0.3)).mul(1500))).mul(smoothstep(1.4, 0.35, p.y.mul(1500).fwidth().max(p.z.mul(1500).fwidth()))).mul(0.5).add(0.5)
-    const b = smoothstep(0.475, 0.505, n3(p.mul(24)).mul(0.7).add(n3(p.mul(70)).mul(0.3)))
-    const crumple = (q: N) => n3(q.mul(vec3(52, 34, 20)).add(n3(q.mul(15)).mul(3))).sub(0.5).abs().mul(2).oneMinus().pow(3).add(n3(q.mul(vec3(110, 70, 42))).mul(0.3))
+    const spot = (f: number, o: number, e: number) => smoothstep(e, e + 0.012, n3(p.mul(f).add(o)).mul(0.62).add(n3(p.mul(f * 2.7).add(o)).mul(0.26)).add(n3(p.mul(f * 7).add(o)).mul(0.12)))
+    const rip = (c: N) => smoothstep(0.1, 0.03, fract(c.mul(125)).sub(0.5).abs()).mul(smoothstep(0.7, 0.2, c.mul(125).fwidth()))
+    const crumple = (q: N) => n3(q.mul(vec3(64, 52, 30)).add(n3(q.mul(26)).mul(0.9))).sub(0.5).abs().mul(2).oneMinus().pow(3).add(n3(q.mul(vec3(150, 130, 80))).mul(0.35))
     const occ = smoothstep(0.35, 0.95, T.attribute('mark', 'vec4').x)
     m.aoNode = occ
-    m.colorNode = mix(vec3(0.034, 0.038, 0.023), vec3(0.074, 0.076, 0.045), b).mul(wv.mul(0.5).add(0.68)).mul(occ.mul(0.65).add(0.35))
+    m.colorNode = mix(mix(mix(vec3(0.075, 0.074, 0.043), vec3(0.036, 0.046, 0.022), spot(30, 0, 0.5)), vec3(0.052, 0.034, 0.019), spot(34, 9, 0.55)), vec3(0.014, 0.014, 0.011), spot(42, 23, 0.6)).mul(max(rip(p.x.add(p.z)), rip(p.y)).mul(0.22).add(0.95)).mul(wv.mul(0.5).add(0.68)).mul(occ.mul(0.65).add(0.35))
     m.roughnessNode = float(0.96)
-    m.colorNode = m.colorNode.mul(crumple(p).mul(0.4).add(0.72))
-    m.normalNode = bumped((q) => crumple(q).mul(0.0011), p, T.attribute('mark', 'vec4'))
+    m.colorNode = m.colorNode.mul(crumple(p).mul(0.28).add(0.8))
+    m.normalNode = bumped((q) => crumple(q).mul(0.0015), p, T.attribute('mark', 'vec4'))
   } else if (k === 'glass') {
     const e = p.xy.length().div(0.02)
     m.colorNode = vec3(0.004, 0.006, 0.01)
@@ -203,7 +205,7 @@ export class Arms {
       rr.push(0.0145 + 0.0065 * smooth(0.05, 0.1, s) - 0.007 * smooth(0.14, 0.24, s))
     }
     ris.tube(rp, rr, 16, () => [0, 0, 0])
-    add(B, ris.build(), 'wood')
+    add(B, ris.build(), 'riser')
     for (const s of [1, -1]) {
       const g = new MeshBuilder()
       const N1 = 22, pth: V3[] = [], rad: number[] = []

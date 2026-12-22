@@ -480,14 +480,29 @@ const coat = (s: Species, male: boolean, p: V, n: V, b: number, leg: boolean, he
       mix(L(40, 32, 28), smooth(-1.72, -1.76, z) * 0.7)
     }
   } else if (s.id === 2) {
-    set(L(70, 58, 48))
-    mix(L(46, 38, 33), smooth(0.35, 0.9, n[1]) * 0.8)
-    mix(L(104, 88, 72), smooth(-0.35, 0.45, m) * 0.26)
-    mix(L(92, 78, 66), smooth(0.2, 0.7, under) * 0.4)
-    if (leg) mix(L(30, 26, 24), smooth(0.36, 0.2, y) * 0.9)
+    set(L(108, 93, 76))
+    mix(L(142, 126, 104), smooth(-0.25, 0.45, m) * 0.45)
+    mix(L(82, 69, 56), smooth(0.05, -0.4, m) * 0.5)
+    mix(L(52, 43, 36), smooth(0.62, 0.95, n[1]) * smooth(0.1, -0.35, z) * 0.9)
+    mix(L(78, 66, 54), smooth(0.6, 0.95, n[1]) * 0.55)
+    mix(L(66, 55, 46), smooth(0.2, 0.7, under) * 0.7)
+    if (!head && !leg) {
+      const back = j.hum[2] + 0.13 + (y - 0.55) * 0.12, front = j.pelvis[2] - 0.17 - (y - 0.55) * 0.2
+      mix(L(58, 48, 40), Math.exp(-(((z - back) / 0.045) ** 2)) * smooth(0.72, 0.58, y) * 0.75)
+      mix(L(58, 48, 40), Math.exp(-(((z - front) / 0.045) ** 2)) * smooth(0.68, 0.54, y) * 0.75)
+    }
+    if (leg) {
+      mix(L(74, 62, 52), 0.35)
+      mix(L(34, 29, 26), smooth(0.4, 0.22, y) * 0.92)
+    }
     if (head) {
-      mix(L(100, 86, 72), smooth(0.62, 0.5, y) * 0.3)
-      mix(L(36, 30, 27), smooth(0.04, 0.012, ed) * 0.8)
+      set(L(104, 89, 72))
+      mix(L(74, 61, 50), smooth(0.3, 0.8, n[1]) * 0.6)
+      mix(L(168, 152, 128), smooth(0.64, 0.54, y) * smooth(-0.95, -0.84, z) * 0.6)
+      mix(L(66, 55, 46), smooth(-0.88, -0.99, z) * 0.6)
+      mix(L(150, 134, 112), smooth(0.05, 0.032, ed) * 0.55)
+      mix(L(30, 25, 22), smooth(0.026, 0.014, ed) * 0.9)
+      if (ear < 0.01 && y > 0.74) mix(L(58, 48, 41), 0.7)
     }
     if (z < -1.0 && y > 0.385) {
       mix(L(48, 38, 35), 0.92)

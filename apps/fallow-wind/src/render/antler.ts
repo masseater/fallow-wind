@@ -104,7 +104,7 @@ export const buildAntlers = (i: Indiv): Flesh => {
 export const extras = (sid: number, male: boolean, detail: number): Flesh => {
   const j = SPECIES[sid]!.j
   const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [], si: number[] = []
-  const eye: [V, number] = sid === 0 ? [[0.0455, 1.178, -0.7755], 0.0158] : sid === 1 ? [[0.0855, 1.885, -1.352], 0.0215] : sid === 2 ? [[0.0655, 0.635, -0.7535], 0.0115] : sid === 3 ? [[0.0372, 0.8085, -0.7025], 0.0142] : [[0.0215, 0.306, -0.2075], 0.0074]
+  const eye: [V, number] = sid === 0 ? [[0.0455, 1.178, -0.7755], 0.0158] : sid === 1 ? [[0.0855, 1.885, -1.352], 0.0215] : sid === 2 ? [[0.0665, 0.635, -0.7545], 0.0135] : sid === 3 ? [[0.0372, 0.8085, -0.7025], 0.0142] : [[0.0215, 0.306, -0.2075], 0.0074]
   const N = detail === 0 ? 12 : detail === 1 ? 7 : 4
   const iris: V = sid === 3 ? [0.36, 0.2, 0.045] : sid === 4 ? [0.18, 0.09, 0.03] : [0.028, 0.015, 0.009]
   const fw = nrm(sid === 3 ? [0.62, 0.1, -0.78] : [0.93, 0.06, -0.36])
