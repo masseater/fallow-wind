@@ -59,44 +59,57 @@ export class Marks {
       positionPrevious.assign(r)
       return r
     })()
-    const pR = T.property('float', 'mkR'), pA = T.property('float', 'mkA'), pG = T.property('vec2', 'mkG')
+    const pR = T.property('float', 'mkR'), pA = T.property('float', 'mkA'), pG = T.property('vec2', 'mkG'), pT = T.property('vec2', 'mkT')
     const drop = (p: N, w: N, h: N, k: number) => {
       const y = p.y.div(h)
       const ww = w.mul(mix(1, k, smoothstep(0.6, -1, y)))
       return length(vec2(p.x.div(ww), y)).sub(1).mul(min(w, h))
     }
+    const print = Fn(([p, sp]: N[]) => {
+      const d = float(1).toVar()
+      T.If(sp.lessThan(2.5), () => {
+        const L = T.select(sp.lessThan(0.5), 0.036, T.select(sp.lessThan(1.5), 0.075, 0.033)), W = T.select(sp.lessThan(0.5), 0.0125, T.select(sp.lessThan(1.5), 0.029, 0.0155))
+        const splay = p.y.mul(-0.12)
+        const x = abs(p.x).sub(W.mul(1.12)).add(splay)
+        d.assign(drop(vec2(x, p.y), W, L, 0.5))
+        const dew = length(vec2(abs(p.x).sub(W.mul(1.5)), p.y.sub(L.mul(1.5)))).sub(W.mul(0.42))
+        d.assign(T.select(sp.greaterThan(0.5), min(d, dew), d))
+      }).ElseIf(sp.lessThan(3.5), () => {
+        d.assign(length(vec2(p.x.mul(0.85), p.y.sub(0.018))).sub(0.021))
+        for (const [x, y] of [[-0.028, -0.012], [-0.0105, -0.034], [0.0105, -0.034], [0.028, -0.012]] as const) {
+          d.assign(min(d, length(vec2(p.x.sub(x), p.y.sub(y).mul(0.72))).sub(0.0095)))
+          d.assign(min(d, length(vec2(p.x.sub(x * 1.05), p.y.sub(y - 0.02).mul(0.6))).sub(0.0028)))
+        }
+      }).Else(() => {
+        d.assign(length(vec2(p.x.mul(1.9), p.y)).sub(0.022))
+        for (const x of [-0.006, 0.0, 0.007]) d.assign(min(d, length(vec2(p.x.sub(x), p.y.add(0.022))).sub(0.004)))
+      })
+      return d.add(vnoise(p.mul(330)).sub(0.5).mul(0.003))
+    }).setLayout({ name: 'hoofprint', type: 'float', inputs: [{ name: 'p', type: 'vec2' }, { name: 'sp', type: 'float' }] })
+    const press = (d: N) => smoothstep(0.003, -0.008, d).mul(-2.6).add(smoothstep(0.024, 0.007, d).mul(smoothstep(-0.003, 0.006, d)).mul(1.0))
     m.colorNode = Fn(() => {
       const kind = vB.x, sp = vB.y, vis = vB.z, sz = vB.w
       const p = vL.div(sz.max(0.01)).toVar()
       const n = vnoise(vP.mul(160)).sub(0.5).toVar(), n2 = vnoise(vP.mul(38)).sub(0.5).toVar()
       const col = vec3(0.03, 0.022, 0.014).toVar(), al = float(0).toVar(), h = float(0).toVar()
       pR.assign(0.95)
+      pT.assign(vec2(0))
       T.If(kind.lessThan(0.5), () => {
-        const d = float(1).toVar()
-        T.If(sp.lessThan(2.5), () => {
-          const L = T.select(sp.lessThan(0.5), 0.036, T.select(sp.lessThan(1.5), 0.075, 0.033)), W = T.select(sp.lessThan(0.5), 0.0125, T.select(sp.lessThan(1.5), 0.029, 0.0155))
-          const splay = p.y.mul(-0.12)
-          const x = abs(p.x).sub(W.mul(1.12)).add(splay)
-          d.assign(drop(vec2(x, p.y), W, L, 0.5))
-          const dew = length(vec2(abs(p.x).sub(W.mul(1.5)), p.y.sub(L.mul(1.5)))).sub(W.mul(0.42))
-          d.assign(T.select(sp.greaterThan(0.5), min(d, dew), d))
-        }).ElseIf(sp.lessThan(3.5), () => {
-          d.assign(length(vec2(p.x.mul(0.85), p.y.sub(0.018))).sub(0.021))
-          for (const [x, y] of [[-0.028, -0.012], [-0.0105, -0.034], [0.0105, -0.034], [0.028, -0.012]] as const) {
-            d.assign(min(d, length(vec2(p.x.sub(x), p.y.sub(y).mul(0.72))).sub(0.0095)))
-            d.assign(min(d, length(vec2(p.x.sub(x * 1.05), p.y.sub(y - 0.02).mul(0.6))).sub(0.0028)))
-          }
-        }).Else(() => {
-          d.assign(length(vec2(p.x.mul(1.9), p.y)).sub(0.022))
-          for (const x of [-0.006, 0.0, 0.007]) d.assign(min(d, length(vec2(p.x.sub(x), p.y.add(0.022))).sub(0.004)))
-        })
-        d.addAssign(n.mul(0.007))
-        const inn = smoothstep(0.003, -0.005, d)
-        const rim = smoothstep(0.022, 0.006, d).mul(smoothstep(-0.002, 0.005, d))
-        const scuff = smoothstep(0.034, 0.004, d.add(n2.mul(0.03)))
-        al.assign(max(inn.mul(0.95), max(rim.mul(0.92), scuff.mul(0.8))).mul(smoothstep(0, 0.55, vis)))
-        col.assign(mix(mix(vec3(0.058, 0.043, 0.028), vec3(0.135, 0.102, 0.066), rim), vec3(0.012, 0.0085, 0.0055), inn).mul(n.mul(0.5).add(1)))
-        h.assign(smoothstep(0.004, -0.009, d).mul(-2.6).add(rim.mul(1.1)).add(n.mul(0.18)))
+        const d = print(p, sp).toVar()
+        const aa = d.fwidth().max(0.002)
+        const inn = smoothstep(aa, aa.negate().sub(0.003), d)
+        const rim = smoothstep(0.026, 0.006, d).mul(smoothstep(aa.negate(), aa.add(0.003), d))
+        const scuff = smoothstep(0.05, 0.0, d.add(n2.mul(0.04)))
+        al.assign(max(inn.mul(0.9), max(rim.mul(0.42), scuff.mul(0.4))).mul(smoothstep(0, 0.32, vis)))
+        col.assign(mix(mix(vec3(0.04, 0.03, 0.019), vec3(0.078, 0.059, 0.038), rim), vec3(0.017, 0.012, 0.0075), inn).mul(n.mul(0.6).add(1)))
+        const e = float(0.0022), k = press(d)
+        const qx = press(print(p.add(vec2(e, 0)), sp)).sub(k).div(e), qy = press(print(p.add(vec2(0, e)), sp)).sub(k).div(e)
+        const lx = vL.dFdx(), ly = vL.dFdy(), wx = vP.dFdx(), wy = vP.dFdy()
+        const de = lx.x.mul(ly.y).sub(lx.y.mul(ly.x))
+        const iv = T.select(de.abs().greaterThan(1e-12), float(1).div(de), 0)
+        const g = vec2(qx, qy).div(sz.max(0.01))
+        const sx = g.dot(lx), sy = g.dot(ly), dw = wx.x.mul(wy.y).sub(wx.y.mul(wy.x)), iw = T.select(dw.abs().greaterThan(1e-12), float(1).div(dw), 0)
+        pT.assign(vec2(sx.mul(wy.y).sub(sy.mul(wx.y)), sy.mul(wx.x).sub(sx.mul(wy.x))).mul(iw).mul(iv.abs().greaterThan(0).select(1, 0)).clamp(-160, 160))
       }).ElseIf(kind.lessThan(1.5), () => {
         const d = float(1).toVar()
         for (let i = 0; i < 14; i++) {
@@ -138,7 +151,7 @@ export class Marks {
       const ux = vP.dFdx(), uy = vP.dFdy(), hx = h.dFdx(), hy = h.dFdy()
       const det = ux.x.mul(uy.y).sub(ux.y.mul(uy.x)).toVar()
       const inv = T.select(det.abs().greaterThan(1e-9), float(1).div(det), 0)
-      pG.assign(vec2(hx.mul(uy.y).sub(hy.mul(ux.y)), hy.mul(ux.x).sub(hx.mul(uy.x))).mul(inv).clamp(-160, 160))
+      pG.assign(vec2(hx.mul(uy.y).sub(hy.mul(ux.y)), hy.mul(ux.x).sub(hx.mul(uy.x))).mul(inv).clamp(-160, 160).add(pT))
       return vec4(col, 1)
     })()
     m.opacityNode = pA

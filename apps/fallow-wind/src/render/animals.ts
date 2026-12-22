@@ -43,7 +43,7 @@ class FurLight extends THREE.LightingModel {
     const furSpec = st.pow(mix(18, 50, U.wet)).mul(mix(0.012, 0.03, U.wet)).mul(T.diffuseColor.rgb.mul(6).add(0.35)).mul(wrap)
     const nh = dot(normalView, h).max(0)
     const eye = nh.pow(900).mul(14).add(nh.pow(60).mul(0.08))
-    const nose = nh.pow(38).mul(0.16)
+    const nose = nh.pow(26).mul(0.045)
     const horn = nh.pow(22).mul(0.012)
     const k = this.kind
     const s = T.select(fur, furSpec, T.select(k.lessThan(1.5), nose, T.select(k.lessThan(2.5), eye, horn))).mul(nl.max(0).add(0.02))
@@ -152,7 +152,7 @@ export class Herd {
       }
       this.body.push(l.map((f) => this.batch(f, this.mat[sid]!, 40, false)))
       this.shadow.push(this.batch(l[1]!, this.mat[sid]!, 40, true))
-      this.fur.push(this.batch(l[1]!, this.furMat[sid]!, FUR * 5, false))
+      this.fur.push(this.batch(l[1]!, this.furMat[sid]!, FUR * 8, false))
     }
   }
   private batch(f: Flesh, mat: THREE.Material, cap: number, shadow: boolean): Batch {
@@ -322,9 +322,9 @@ export class Herd {
       if (d < 150) put(this.shadow[v]!, s, slot, 0, 1, 1)
       if (!this.fr.intersectsSphere(this.sph)) continue
       const L = e < 8 ? 0 : e < 38 ? 1 : 2
-      const f = clamp((s.indiv.species % 4 === 0 ? 9.5 - e : 14 - e) / 4)
+      const f = clamp((s.indiv.species % 4 === 0 ? 9.5 - e : s.indiv.species === 1 ? 15 - e : 24 - e) / (s.indiv.species % 4 === 0 ? 4 : 7))
       put(this.body[v]![L]!, s, slot, 0, 1, 1 - f)
-      if (f > 0 && furN < 4) {
+      if (f > 0 && furN < 8) {
         furN++
         for (let i = 1; i <= FUR; i++) put(this.fur[v]!, s, slot, i / FUR, f, 0)
       }

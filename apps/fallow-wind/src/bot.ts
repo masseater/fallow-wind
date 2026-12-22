@@ -7,7 +7,7 @@ import type { Session } from './sim/session.ts'
 import { SPECIES } from './sim/species.ts'
 
 export type Phase = 'track' | 'spot' | 'stalk' | 'shoot' | 'wait' | 'trail' | 'collect' | 'done'
-export interface BotOptions { from?: 'downwind' | 'upwind'; range?: number; weapon?: 'rifle' | 'bow'; tracks?: number; shoot?: boolean; crouchAt?: number }
+export interface BotOptions { from?: 'downwind' | 'upwind'; range?: number; weapon?: 'rifle' | 'bow'; tracks?: number; shoot?: boolean; crouchAt?: number; species?: number }
 export class Bot {
   s: Session
   phase: Phase = 'track'
@@ -27,7 +27,7 @@ export class Bot {
   private last = [0, 0]
   constructor(s: Session, o: BotOptions = {}) {
     this.s = s
-    this.o = { from: 'downwind', range: 85, weapon: 'rifle', tracks: 4, shoot: true, crouchAt: 140, ...o }
+    this.o = { from: 'downwind', range: 85, weapon: 'rifle', tracks: 4, shoot: true, crouchAt: 140, species: 0, ...o }
     this.nav = s.animals.nav
     if (this.o.tracks === 0) this.go('spot')
   }
@@ -99,7 +99,7 @@ export class Bot {
       this.useT -= dt
       if (this.reads >= this.o.tracks || this.since > 70) this.go('spot')
     } else if (this.phase === 'spot') {
-      const c = S.animals.list.filter((q) => !q.dead && q.i.species === 0 && q.i.scale > 0.7).sort((p, q) => Math.hypot(p.x - P.x, p.z - P.z) - Math.hypot(q.x - P.x, q.z - P.z))[0]
+      const c = S.animals.list.filter((q) => !q.dead && q.i.species === this.o.species && q.i.scale > 0.7).sort((p, q) => Math.hypot(p.x - P.x, p.z - P.z) - Math.hypot(q.x - P.x, q.z - P.z))[0]
       this.prey = c ?? null
       if (c) {
         const d = Math.hypot(c.x - P.x, c.z - P.z)

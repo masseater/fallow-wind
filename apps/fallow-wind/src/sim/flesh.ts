@@ -329,6 +329,17 @@ export const buildFlesh = (sid: number, male: boolean, h: number): Flesh => {
         z -= gz * m
       }
     }
+    if (s.id === 2 && y < 0.5 && y > 0.36) {
+      const cut = -1.021 - (y - 0.434) * 0.24, over = cut - z
+      if (over > 0) {
+        z = cut
+        const w = smooth(0, 0.006, over)
+        const n0 = Math.hypot(gx * (1 - w), gy * (1 - w) + 0.18 * w, gz * (1 - w) - w) || 1
+        gx = (gx * (1 - w)) / n0
+        gy = (gy * (1 - w) + 0.18 * w) / n0
+        gz = (gz * (1 - w) - w) / n0
+      }
+    }
     out.position.set([x, y, z], o * 3)
     out.normal.set([gx, gy, gz], o * 3)
     dist.fill(9)
@@ -478,8 +489,9 @@ const coat = (s: Species, male: boolean, p: V, n: V, b: number, leg: boolean, he
       mix(L(100, 86, 72), smooth(0.62, 0.5, y) * 0.3)
       mix(L(36, 30, 27), smooth(0.04, 0.012, ed) * 0.8)
     }
-    if (z < -1.0 - 0.02 && y > 0.39) {
-      mix(L(60, 47, 44), 0.9)
+    if (z < -1.0 && y > 0.385) {
+      mix(L(48, 38, 35), 0.92)
+      mix(L(9, 7, 7), smooth(0.0135, 0.008, Math.hypot(Math.abs(x) - 0.0165, (y - 0.438) * 0.8)) * smooth(-1.004, -1.014, z))
       kind = 1
     }
   } else if (s.id === 3) {
