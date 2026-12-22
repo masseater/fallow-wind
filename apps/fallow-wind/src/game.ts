@@ -5,6 +5,7 @@ import type { Env } from './core/env.ts'
 import { Rng, clamp, damp, lerp, smooth, wrapAngle } from './core/math.ts'
 import { Sound } from './audio/sound.ts'
 import { Input } from './player/input.ts'
+import { Recorder } from './player/recorder.ts'
 import { Arms } from './render/arms.ts'
 import { U } from './render/shared.ts'
 import type { ArmsData } from './render/armsdf.ts'
@@ -92,6 +93,12 @@ export class Game {
     const wake = () => this.wake()
     addEventListener('pointerdown', wake)
     addEventListener('keydown', wake)
+    addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.code !== 'F8') return
+      e.preventDefault()
+      if (!e.repeat) this.copyLog()
+    })
+    if (new URLSearchParams(location.search).has('log')) document.body.append((this.watch = h('pre', { id: 'watch' }, '')))
     this.input.onLock = (on) => {
       if (!on && this.state === 'play') this.pause()
     }
@@ -216,12 +223,31 @@ export class Game {
         this.play()
       } },
       { label: '設定', act: () => this.settings('pause') },
+      { label: '不具合の記録をコピー', sub: 'F8 でもできる', act: () => this.copyLog((document.activeElement as HTMLElement | null) ?? undefined) },
       { label: 'セーブしてタイトルへ', act: () => {
         this.write()
         this.title()
       } },
     ])))
     this.ui.show('pause')
+  }
+  rec = new Recorder()
+  private watch: HTMLElement | null = null
+  copyLog(by?: HTMLElement) {
+    const info = (this.view.r.backend as unknown as { device?: { adapterInfo?: GPUAdapterInfo } }).device?.adapterInfo
+    const text = this.rec.text(this.input, `画質 ${this.set.quality} 描画倍率 ${this.view.scale.toFixed(2)} GPU ${info ? [info.vendor, info.architecture, info.description].filter(Boolean).join(' ') : '不明'}`)
+    const told = (s: string) => {
+      if (by) by.textContent = s
+      else this.ui.note(s, '直近 30 秒の入力')
+    }
+    navigator.clipboard.writeText(text).then(() => told('コピーしました'), () => {
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+      a.download = 'fallow-wind-log.txt'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+      told('ファイルに保存しました')
+    })
   }
   back() {
     const c = this.ui.cur
@@ -617,6 +643,8 @@ export class Game {
     }
     if (this.state === 'play') this.hud(dt)
     this.ui.tick(dt)
+    if (live) this.rec.tick(dt, this.state, this.s.player, this.input)
+    if (this.watch) this.watch.textContent = `F8 で記録をコピー\n${this.rec.line()}`
     const P = this.s.player
     this.sound?.update(dt, { x: this.view.cam.position.x, y: this.view.cam.position.y, z: this.view.cam.position.z, yaw: P.yaw, pitch: P.pitch }, live ? { heart: P.heart, aim: P.aim, holding: P.holding, breath: P.breathT, speed: P.speed, winded: P.winded } : { heart: 60, aim: 0, holding: false, breath: 0.6, speed: 0, winded: 0 })
     this.draw(dt, full)

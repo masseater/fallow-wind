@@ -24,6 +24,8 @@ export class Input {
   test: { move?: [number, number]; look?: [number, number]; down?: Action[] } | null = null
   pads = new Pads()
   private skip = 0
+  raw = '未使用'
+  private sum = { mouse: 0, pad: 0, x: 0, y: 0, big: 0, count: 0, dropped: 0 }
   private keys = new Set<string>()
   private held = new Set<Action>()
   private mouse: [number, number] = [0, 0]
@@ -54,8 +56,13 @@ export class Input {
     window.addEventListener('mouseup', (e) => this.held.delete(e.button === 2 ? 'aim' : e.button === 1 ? 'glass' : 'fire'))
     window.addEventListener('contextmenu', (e) => e.preventDefault())
     window.addEventListener('mousemove', (e) => {
-      if (!this.locked || performance.now() < this.skip) return
-      if (Math.abs(e.movementX) > innerWidth / 3 || Math.abs(e.movementY) > innerHeight / 3) return
+      if (!this.locked) return
+      const m = this.sum
+      m.count++
+      m.x += e.movementX
+      m.y += e.movementY
+      m.big = Math.max(m.big, Math.abs(e.movementY))
+      if (performance.now() < this.skip || Math.abs(e.movementX) > innerWidth / 3 || Math.abs(e.movementY) > innerHeight / 3) return void m.dropped++
       if (e.movementX || e.movementY) this.byHand()
       this.mouse[0] += e.movementX
       this.mouse[1] += e.movementY
@@ -74,9 +81,17 @@ export class Input {
   }
   lock() {
     const ask = (o?: object) => (this.el.requestPointerLock as unknown as ((o?: object) => Promise<void> | undefined) | undefined)?.call(this.el, o)
-    ask({ unadjustedMovement: true })?.catch?.((e: unknown) => {
+    const p = ask({ unadjustedMovement: true })
+    if (!p) return void (this.raw = '不明')
+    p.then(() => (this.raw = '有効')).catch((e: unknown) => {
+      this.raw = `拒否 ${e instanceof DOMException ? e.name : String(e)}`
       if (e instanceof DOMException && e.name === 'NotSupportedError') ask()?.catch?.(() => {})
     })
+  }
+  take() {
+    const s = this.sum
+    this.sum = { mouse: 0, pad: 0, x: 0, y: 0, big: 0, count: 0, dropped: 0 }
+    return s
   }
   private byHand() {
     this.device = 'keys'
@@ -91,6 +106,7 @@ export class Input {
     let my = (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0)
     const k = 0.0021 * this.sens * zoom
     let lx = this.mouse[0] * k, ly = this.mouse[1] * k * (this.invert ? -1 : 1)
+    this.sum.mouse -= ly
     this.mouse = [0, 0]
     if (this.wheel < 0) now.add('zoomIn')
     if (this.wheel > 0) now.add('zoomOut')
@@ -103,7 +119,9 @@ export class Input {
       mx += a
       my -= b
       lx += c * Math.abs(c) * 3 * dt * this.sens * zoom
-      ly += d * Math.abs(d) * 2.2 * dt * this.sens * zoom * (this.invert ? -1 : 1)
+      const py = d * Math.abs(d) * 2.2 * dt * this.sens * zoom * (this.invert ? -1 : 1)
+      ly += py
+      this.sum.pad -= py
       for (const q of pad.buttons) if (PAD[q]) now.add(PAD[q])
     }
     if (this.test) {

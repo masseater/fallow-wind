@@ -81,3 +81,4 @@ kbd{font:inherit;font-size:14px;line-height:1;padding:6px 9px;border:1px solid r
 .acts button:hover,.acts button:focus{outline:0;border-color:var(--mark)}
 @media (max-height:700px){.harvest .side{padding-top:4vh}.harvest h1{font-size:24px}.harvest .sub{margin-bottom:12px}.harvest dl{gap:3px 22px;margin-bottom:12px}.harvest .sum{padding-top:8px}.harvest .sum b{font-size:30px}}
 #msg pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font:12px/1.7 ui-monospace,Consolas,monospace;color:var(--dim);margin:18px 0}
+#watch{position:absolute;left:28px;bottom:84px;margin:0;font:12px/1.6 ui-monospace,Consolas,monospace;color:var(--ink,#e9e6da);background:#11140fcc;padding:8px 12px;pointer-events:none;white-space:pre-wrap;max-width:60vw}
