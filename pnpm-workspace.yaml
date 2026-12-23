@@ -11,7 +11,7 @@ catalogMode: prefer
 
 catalog:
   "@cloudflare/workers-types": 5.20261214.1
-  "@effect/platform-node": 4.2.1
+  "@effect/platform-node": 4.2.2
   "@effect/vitest": 4.2.1
   "@opentelemetry/api": 1.10.0
   "@r_masseater/cloudflare-site": 0.1.3
