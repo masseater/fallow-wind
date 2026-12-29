@@ -31,7 +31,7 @@ catalogs:
     vite-plus: 1.11.1
 overrides:
   vite@*: "catalog:" # exit: unused
-  glob@>=9.0.0 <=14.0.5: ^14.0.6 # exit: unused
+  glob@>=9.0.0 <=14.0.5: ^15.0.0 # exit: unused
   "capnp-es>typescript": "-" # exit: npm:capnp-es drops typescript || npm:capnp-es allows typescript@>=7
 allowBuilds:
   "@r_masseater/vite-plus-adopt": true
