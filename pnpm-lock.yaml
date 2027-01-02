@@ -193,8 +193,8 @@ catalogs:
       specifier: 1.10.0
       version: 1.10.0
     '@r_masseater/cloudflare-site':
-      specifier: 0.8.2
-      version: 0.8.2
+      specifier: 0.9.0
+      version: 0.9.0
     '@r_masseater/plover':
       specifier: 0.16.3
       version: 0.16.3
@@ -261,7 +261,7 @@ importers:
     dependencies:
       '@r_masseater/cloudflare-site':
         specifier: 'catalog:'
-        version: 0.8.2(8799fb149377663cb733587c422009bb)
+        version: 0.9.0(8799fb149377663cb733587c422009bb)
     devDependencies:
       '@alchemy.run/cloudflare':
         specifier: catalog:stack
@@ -1279,17 +1279,17 @@ packages:
       yauzl:
         optional: true
 
-  '@r_masseater/cloudflare-site@0.8.2':
-    resolution: {integrity: sha512-KyKqi87r/wIAPQW/ndN9QiNtwqTjAgU7K6K8lrT3RwzDnxWV3DyE4V8rbBHGxo2Nlmj0vRWMPrLaO1aWPgpxhw==}
+  '@r_masseater/cloudflare-site@0.9.0':
+    resolution: {integrity: sha512-NAx5NOGy+LsTlIv762qn+LEHyuEr8U8/AEAzfzJNFQ3MSomWqSLHThLBP66DMwBMChfq4qySWDluAgmxVq4NwA==}
     engines: {node: '>=26.13.1'}
     peerDependencies:
       '@alchemy.run/cloudflare': ^2.0.0-beta.88
       '@alchemy.run/cloudflare-runtime': ^2.0.0-beta.88
       '@distilled.cloud/cloudflare': '>=1.0.0-rc.23 <1.0.0-rc.24'
       '@fontsource-variable/roboto-flex': ^5.3.1 || ^6.0.0
-      '@r_masseater/og-card': ~0.4.3
-      '@r_masseater/plover': ~0.16.0
-      '@r_masseater/workers-otel': ~0.25.0
+      '@r_masseater/og-card': ~0.4.5
+      '@r_masseater/plover': ~0.17.0
+      '@r_masseater/workers-otel': ~0.25.2
       '@resvg/resvg-js': ^2.6.2
       alchemy: ^2.0.0-beta.88
       effect: ^4.2.1
@@ -3783,7 +3783,7 @@ snapshots:
     optionalDependencies:
       yauzl: 3.4.0
 
-  '@r_masseater/cloudflare-site@0.8.2(8799fb149377663cb733587c422009bb)':
+  '@r_masseater/cloudflare-site@0.9.0(8799fb149377663cb733587c422009bb)':
     dependencies:
       '@alchemy.run/cloudflare': 2.0.0-beta.88(patch_hash=e5e4b8108d93de029993d418899377958c0b2820dfc1b4a209ec7067cadadbcb)(@cloudflare/workers-types@5.20261229.1)(@effect/platform-node@4.2.3(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@26.6.12)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(alchemy@2.0.0-beta.88(patch_hash=a7c97c1f844ca9d976d6f7f1eeeffd8b6578c8d0cd4aa46d6edb933842e92e97)(@effect/platform-node@4.2.3(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))(redis@6.4.0(@opentelemetry/api@1.10.0)))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))(ws@8.23.4))(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))
       '@distilled.cloud/cloudflare': 1.0.0-rc.23(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))
