@@ -4,23 +4,39 @@ const FILE = "_headers";
 const BEACON = / https:\/\/(static\.)?cloudflareinsights\.com/gu;
 const PAGE_CACHE = "  Cache-Control: public, max-age=0, must-revalidate, no-transform";
 
+const UNSET = "!";
+const PAGE_POLICY = "Content-Security-Policy";
+
 const nameOf = (line: string) => line.slice(0, line.indexOf(":")).trim();
 
+const isUnset = (line: string) => line.trim().startsWith(UNSET);
+
+const unsetNameOf = (line: string) => line.trim().slice(UNSET.length).trim();
+
+const plainBlock = (block: string) => {
+  const [path = "", ...lines] = block.split("\n").filter((line) => line.trim() !== "");
+  const declared = lines
+    .filter((line) => !isUnset(line) && nameOf(line) !== "Cross-Origin-Embedder-Policy")
+    .map((line) => line.replaceAll(BEACON, ""));
+  const cached = declared.some((line) => nameOf(line) === "Cache-Control");
+  return {
+    path,
+    unset: lines
+      .filter(isUnset)
+      .map(unsetNameOf)
+      .filter((name) => name !== PAGE_POLICY),
+    declared: cached ? declared : [...declared, PAGE_CACHE],
+  };
+};
+
 export const rewriteHeaders = (source: string) => {
-  const blocks = source
-    .split(/\n(?=\/)/u)
-    .map((block) => block.split("\n").filter((line) => line.trim() !== ""))
-    .map(([path = "", ...lines]) => ({
-      path,
-      lines: lines
-        .filter((line) => nameOf(line) !== "Cross-Origin-Embedder-Policy")
-        .map((line) => line.replaceAll(BEACON, "")),
-    }));
-  const out = blocks.map(({ path, lines }) => {
-    if (lines.some((line) => nameOf(line) === "Cache-Control")) {
-      return [path, ...lines.map((line) => `  ! ${nameOf(line)}`), ...lines];
+  const blocks = source.split(/\n(?=\/)/u).map(plainBlock);
+  const out = blocks.map(({ path, unset, declared }, index) => {
+    if (index === 0) {
+      return [path, ...declared];
     }
-    return [path, ...lines, PAGE_CACHE];
+    const names = new Set([...unset, ...declared.map(nameOf)]);
+    return [path, ...Array.from(names, (name) => `  ! ${name}`), ...declared];
   });
   return `${out.flat().join("\n")}\n`;
 };
