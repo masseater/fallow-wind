@@ -10,14 +10,14 @@ const APP_NAME = "masseater-dev-fallow-wind";
 const { requireAppPrefix } = appNamed(APP_NAME);
 
 const site = Website.StaticSite("FallowWind", {
-  ...ownerSiteDefaults,
+  ...ownerSiteDefaults(),
   logpush: true,
   routes: [{ pattern: "masseater.dev/fallow-wind*", zoneName: "masseater.dev" }],
 });
 
 export default Stack(
   APP_NAME,
-  tracedStackProps,
+  tracedStackProps(),
   Effect.gen(function* stack() {
     const { url } = yield* site;
     yield* requireAppPrefix;
