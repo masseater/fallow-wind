@@ -14,7 +14,7 @@ catalog:
   "@effect/platform-node": 4.2.3
   "@opentelemetry/api": 1.10.0
   "@r_masseater/cloudflare-site": 0.8.2
-  "@r_masseater/plover": 0.16.3
+  "@r_masseater/plover": 0.17.0
   "@r_masseater/workers-otel": 0.25.2
   "@types/node": 26.6.12
   "@types/three": 0.188.0
