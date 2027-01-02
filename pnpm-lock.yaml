@@ -239,8 +239,8 @@ overrides:
   capnp-es>typescript: '-'
 
 patchedDependencies:
-  '@alchemy.run/cloudflare@2.0.0-beta.88': e5e4b8108d93de029993d418899377958c0b2820dfc1b4a209ec7067cadadbcb
-  alchemy@2.0.0-beta.88: a7c97c1f844ca9d976d6f7f1eeeffd8b6578c8d0cd4aa46d6edb933842e92e97
+  '@alchemy.run/cloudflare@>=2.0.0-beta.88 <3': e5e4b8108d93de029993d418899377958c0b2820dfc1b4a209ec7067cadadbcb
+  alchemy@>=2.0.0-beta.88 <3: a7c97c1f844ca9d976d6f7f1eeeffd8b6578c8d0cd4aa46d6edb933842e92e97
   effect@^4.2.2: 9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1
 
 importers:
